@@ -25,3 +25,7 @@ The executable embeds the files in ui. For a browser-only preview run `python pr
 ## Scope
 
 The three themes share one procedural landscape. System track metadata, desktop audio capture, weather, extra visualizers and Explorer wallpaper integration remain future work. No online account or remote media required.
+
+## Profiles
+
+Choose Aurora or Midnight in Customize. Each stores widget positions, visibility, color choice and island geometry separately. Midnight uses a deep blue light field with a Roman dial, expanded spectrum and monochrome dock. The waveform shows ambient motion until local audio plays. Shift-drag the island horizontally and Ctrl-scroll over it to resize. Use Reset layout to center it again.

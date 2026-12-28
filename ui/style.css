@@ -399,3 +399,109 @@ output {
     display: none;
   }
 }
+#wave {
+  display: none;
+}
+aside {
+  transform: translateX(-50%) scale(var(--zoom, 1));
+  transform-origin: top center;
+  z-index: 500;
+  box-shadow:
+    inset 0 -1px 1px #ffffff38,
+    0 8px 26px #0005;
+}
+aside:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    100px 40px at var(--light, 50%) 0,
+    #eaf5ff25,
+    transparent
+  );
+}
+body.night {
+  --size: clamp(124px, 12vw, 200px);
+}
+.night header {
+  border-bottom: 1px solid #fff2;
+}
+.night section {
+  border-radius: 14px;
+  background: linear-gradient(170deg, #ffffff1e, #111c3822);
+  border-color: #ffffff45;
+}
+.night #clock {
+  left: 0;
+  right: auto;
+  padding: 8px;
+  display: grid;
+  align-items: center;
+}
+.night #clock[hidden] {
+  display: none;
+}
+.night #clock canvas {
+  border-radius: 12px;
+  background: #f6f1e6;
+}
+.night #calendar {
+  top: calc(var(--size) + var(--gap));
+}
+.night #music {
+  left: calc(var(--size) + var(--gap));
+  top: 0;
+  height: calc(2 * var(--size) + var(--gap));
+  grid-template-columns: 48% 1fr;
+  grid-template-rows: 30% 23% 38% 9%;
+  gap: 0 10px;
+}
+.night #wave {
+  display: block;
+  width: 100%;
+  grid-column: 1/-1;
+}
+.night #land {
+  left: auto;
+  right: 0;
+}
+.night nav {
+  border-radius: 14px;
+  padding: 5px;
+  gap: 4px;
+  background: #17171abf;
+}
+.night nav button {
+  background: #ffffff08 !important;
+  border-radius: 8px;
+  box-shadow: none;
+  width: clamp(32px, 4vw, 47px);
+}
+.night nav svg {
+  width: 93%;
+  height: 93%;
+  stroke-width: 3;
+  mask-image: radial-gradient(circle, #000 1px, transparent 1.4px);
+  mask-size: 3px 3px;
+}
+.night nav button:hover svg {
+  mask: none;
+  stroke-width: 1.75;
+}
+@media (max-width: 650px) {
+  body.night {
+    --size: 104px;
+  }
+  .night #music {
+    left: 0;
+    top: calc(2 * (var(--size) + var(--gap)));
+  }
+  .night #signal {
+    top: calc(4 * (var(--size) + var(--gap)));
+  }
+  .night #music .controls button {
+    padding: 1px;
+  }
+}
+[hidden]{display:none!important}

@@ -4,6 +4,10 @@ const $ = (s) => document.querySelector(s),
 const native = typeof window.desktopAction === "function";
 const names = ["Borealis", "Afterglow", "Glacier"];
 const state = {
+  night: false,
+  profiles: {},
+  zoom: 1,
+  anchor: 0.5,
   wall: 0,
   paused: matchMedia("(prefers-reduced-motion: reduce)").matches,
   positions: {},
@@ -91,7 +95,68 @@ function move(el, x, y) {
   el.style.top =
     Math.max(0, Math.min(y, parent.clientHeight - el.offsetHeight)) + "px";
 }
+function placeIsland() {
+  const el = $("aside");
+  el.style.setProperty("--zoom", state.zoom);
+  const edge = Math.min(
+    innerWidth / 2,
+    ((el.classList.contains("open") ? 340 : 186) * state.zoom) / 2,
+  );
+  el.style.left =
+    Math.max(edge, Math.min(innerWidth - edge, innerWidth * state.anchor)) +
+    "px";
+}
+const bar = $("aside");
+bar.onpointermove = (e) => {
+  const rect = bar.getBoundingClientRect();
+  bar.style.setProperty("--light", e.clientX - rect.left + "px");
+  if (bar.hasPointerCapture(e.pointerId)) {
+    state.anchor = Math.max(0, Math.min(1, e.clientX / innerWidth));
+    placeIsland();
+  }
+};
+bar.onpointerdown = (e) => {
+  if (e.shiftKey) {
+    e.preventDefault();
+    bar.setPointerCapture(e.pointerId);
+  }
+};
+bar.onlostpointercapture = save;
+bar.onwheel = (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  state.zoom = Math.min(
+    1.45,
+    Math.max(0.75, state.zoom - Math.sign(e.deltaY) * 0.05),
+  );
+  placeIsland();
+  save();
+};
+function switchProfile(night) {
+  if (state.night === night) return;
+  const { positions, hidden, wall, zoom, anchor } = state;
+  state.profiles[state.night] = { positions, hidden, wall, zoom, anchor };
+  state.night = night;
+  Object.assign(
+    state,
+    state.profiles[night] || {
+      positions: {},
+      hidden: night ? ["land", "signal"] : [],
+      wall: 0,
+      zoom: 1,
+      anchor: 0.5,
+    },
+  );
+}
 function layout() {
+  placeIsland();
+  document.body.classList.toggle("night", state.night);
+  $("#palette").hidden = $("#walls").hidden = state.night;
+  $("#walls").style.display = state.night ? "none" : "flex";
+  $("[data-act=night]").classList.toggle("active", state.night);
+  $("[data-act=standard]").classList.toggle("active", !state.night);
+  clock();
+
   const main = $("main"),
     margin = Math.min(42, innerWidth * 0.03);
   main.style.insetInline = margin + "px";
@@ -229,6 +294,7 @@ function island(open) {
   $("aside").classList.toggle("open", open);
   $("#pill").setAttribute("aria-expanded", open);
   $("#player").inert = !open;
+  placeIsland();
 }
 island(false);
 document.onkeydown = (e) => {
@@ -248,11 +314,21 @@ document.onclick = async (e) => {
     case "motion":
       state.paused = !state.paused;
       break;
+    case "night":
+    case "standard":
+      switchProfile(k === "night");
+      break;
     case "reset":
+      state.zoom = 1;
+      state.anchor = 0.5;
       state.positions = {};
-      state.hidden = [];
+      state.hidden = state.night ? ["land", "signal"] : [];
       break;
     case "wall":
+      if (state.night) {
+        switchProfile(false);
+        break;
+      }
       state.wall = (state.wall + 1) % names.length;
       break;
     case "mood":
@@ -313,13 +389,25 @@ function clock() {
   c.translate(180, 180);
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.font = "500 33px Arial";
+  c.font = state.night ? "bold 31px Georgia" : "500 33px Arial";
   for (let i = 0; i < 60; i++) {
     const a = (i * TAU) / 60;
-    disk(c, sin(a) * 166, -cos(a) * 166, i % 5 ? 1.5 : 3, "#ffffffaa");
+    disk(
+      c,
+      sin(a) * 166,
+      -cos(a) * 166,
+      i % 5 ? 1.5 : 3,
+      state.night ? "#13142099" : "#ffffffaa",
+    );
     if (i % 5 === 0) {
-      c.fillStyle = "white";
-      c.fillText(i / 5 || 12, sin(a) * 135, -cos(a) * 135);
+      c.fillStyle = state.night ? "#191829" : "white";
+      c.fillText(
+        state.night
+          ? "XII I II III IV V VI VII VIII IX X XI".split(" ")[i / 5]
+          : i / 5 || 12,
+        sin(a) * 135,
+        -cos(a) * 135,
+      );
     }
   }
   function hand(a, len, width, color) {
@@ -334,8 +422,13 @@ function clock() {
     c.stroke();
     c.restore();
   }
-  hand(((d.getHours() + d.getMinutes() / 60) * TAU) / 12, 78, 10, "white");
-  hand((d.getMinutes() * TAU) / 60, 111, 7, "white");
+  hand(
+    ((d.getHours() + d.getMinutes() / 60) * TAU) / 12,
+    78,
+    10,
+    state.night ? "#173895" : "white",
+  );
+  hand((d.getMinutes() * TAU) / 60, 111, 7, state.night ? "#173895" : "white");
   hand((d.getSeconds() * TAU) / 60, 145, 3, "#ff8b76");
   disk(c, 0, 0, 6, "#ff8b76");
   c.restore();
@@ -373,6 +466,27 @@ function signal() {
     }
   if (analyser) analyser.getByteFrequencyData(data);
   energy = 0;
+  const wave = $("#wave").getContext("2d");
+  wave.clearRect(0, 0, 600, 180);
+  if (state.night) {
+    const grad = wave.createLinearGradient(0, 0, 0, 180);
+    grad.addColorStop(0, "white");
+    grad.addColorStop(0.72, "#b9c9ff");
+    grad.addColorStop(0.73, "#93aaff76");
+    grad.addColorStop(1, "#93aaff00");
+    wave.fillStyle = grad;
+    for (let k = 0; k < 52; k++) {
+      const amp = audio.paused
+        ? 0.1 +
+          0.72 *
+            sin(k * 0.06) ** 2 *
+            (0.68 + 0.21 * cos(t + k * 0.35) + 0.1 * sin(k * 13 + t))
+        : data[k] / 255;
+      wave.beginPath();
+      wave.roundRect(2 + k * 11.5, 124 - amp * 120, 7, 10 + amp * 167, 4);
+      wave.fill();
+    }
+  }
   for (let i = 0; i < 37; i++) {
     const v = audio.paused
       ? 0.08 + 0.53 * Math.pow(sin(i * 0.26 + t) * cos(i * 0.1 - t * 0.7), 2)
@@ -452,6 +566,36 @@ function paint() {
   draw();
 }
 function draw() {
+  if (state.night) {
+    const c = sky.getContext("2d");
+    c.save();
+    c.fillStyle = "#02030a";
+    c.fillRect(0, 0, W, H);
+    c.translate(W * (0.05 + 0.05 * sin(t * 0.4)), H * (0.4 + energy * 0.12));
+    c.rotate(-0.43);
+    c.scale(1, 0.51);
+    const radius = W * 0.68;
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, radius);
+    for (const [a, b] of [
+      [0, "#283f9e"],
+      [0.35, "#567aff"],
+      [0.54, "#b0b0ff"],
+      [0.62, "#4855e8"],
+      [0.75, "#161c5a"],
+      [1, "#02030a"],
+    ])
+      g.addColorStop(a, b);
+    c.fillStyle = g;
+    c.fillRect(-radius, -radius, 2 * radius, 2 * radius);
+    c.restore();
+    const shade = c.createLinearGradient(0, 0, 0, H);
+    shade.addColorStop(0, "#01040dfc");
+    shade.addColorStop(0.78, "#01040d00");
+    c.fillStyle = shade;
+    c.fillRect(0, 0, W, H);
+    return;
+  }
+
   const c = sky.getContext("2d", { willReadFrequently: true }),
     water = Math.floor(H * 0.775);
   c.drawImage(base, 0, 0);

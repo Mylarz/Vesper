@@ -13,7 +13,7 @@
 <section id="land"><small>BOREALIS</small><canvas id="scene"></canvas><button data-act="wall" title="Next wallpaper" data-icon="next"></button></section>
 <section id="music">
 <div class="art"></div><div class="track"><b>System audio</b><span>Windows media</span></div>
-<div class="controls"></div><input type="range" min="0" max="1000" value="0" aria-label="Seek" hidden>
+<div class="controls"></div><canvas id="wave" width="600" height="180"></canvas><input type="range" min="0" max="1000" value="0" aria-label="Seek" hidden>
 </section>
 <section id="clock"><canvas width="360" height="360"></canvas></section>
 <section id="signal"><small> <i></i> SIGNAL &nbsp; / &nbsp; 01</small><button data-act="mood" title="Change expression"><canvas id="face" width="240" height="240"></canvas></button><div class="meter"><canvas width="300" height="108"></canvas><small id="source">AMBIENT</small></div></section>
@@ -25,9 +25,9 @@
 <nav></nav>
 <dialog>
 <div><b>Customize Vesper</b><button data-act="close" title="Close" data-icon="close"></button></div>
-<p>Wallpaper</p><div id="walls"></div>
+<p>Profile</p><div><button data-act="standard">Aurora</button><button data-act="night">Midnight</button></div><p id="palette">Wallpaper</p><div id="walls"></div>
 <p>Widgets</p><div id="toggles"></div>
-<p>Drag widgets to rearrange your desktop.</p>
+<p>Drag widgets to rearrange. Shift-drag the island to move it. Ctrl-scroll over it to resize.</p>
 <div><button data-act="reset">Reset layout</button><button data-act="motion"></button></div>
 </dialog>
 <input id="picker" type="file" accept="audio/*" multiple hidden>
