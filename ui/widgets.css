@@ -1,0 +1,237 @@
+.vToolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.vToolbar > input {
+  flex: 1;
+  min-width: 0;
+  background: #ffffff0b;
+  color: inherit;
+  padding: 9px 12px;
+  border: 1px solid #ffffff20;
+  border-radius: 10px;
+  max-width: none;
+  user-select: text;
+}
+#toggles {
+  max-height: min(32vh, 262px);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 3px 4px 3px 2px;
+}
+#toggles.vEmpty:before {
+  content: "No widgets found";
+  color: #c1cce3;
+  padding: 10px 0;
+}
+#toggles button {
+  font-size: 12px;
+}
+#toggles button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+section.vCard {
+  width: min(244px, calc(100vw - 42px));
+  height: 148px;
+  left: var(--vLeft, 35%);
+  top: var(--vTop, 33%);
+  font-variant-numeric: tabular-nums;
+}
+section.vCard.vTall {
+  height: 218px;
+}
+.vCard small {
+  opacity: 0.85;
+}
+.vBody {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  flex: 1;
+  min-height: 0;
+  gap: 6px;
+}
+.vBody > * {
+  min-width: 0;
+}
+.vCard .vBody strong {
+  font-size: 23px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.15;
+}
+.vCard .vBody span {
+  color: #dae4ef;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.vCard .vBody select,
+.vCard .vBody input,
+.vCard .vBody button,
+.vCard .vBody textarea {
+  font-size: 13px;
+  border-radius: 8px;
+  padding: 7px 8px;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.2;
+}
+.vCard .vBody button {
+  background: #ffffff12;
+  transition: background 0.16s;
+}
+.vCard .vBody button:hover {
+  background: #ffffff2e;
+}
+.vCard .vBody button:active,
+.vCard .vBody button[aria-pressed="true"],
+.vCard .vBody .vCurrent {
+  background: var(--accent);
+  color: #07141d;
+}
+.vCard .vBody select {
+  background: #141d2a99;
+}
+.vCard .vBody option {
+  background: #141d2a;
+}
+.vCard .vBody .vBig {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  background: none;
+}
+.vCard .vRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+.vCard .vRow select {
+  flex-shrink: 0;
+}
+.vCard .vRow input[type="color"] {
+  height: 60px;
+  width: 62%;
+  padding: 0;
+  border: none;
+}
+.vCard input[type="range"] {
+  accent-color: var(--accent);
+  width: 100%;
+}
+.vCard canvas {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border-radius: 11px;
+}
+.vCard canvas[data-nodrag] {
+  touch-action: none;
+  cursor: crosshair;
+  background: #030a1844;
+}
+.vMonth {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-auto-rows: 1fr;
+  flex: 1;
+  align-items: center;
+  text-align: center;
+}
+.vMonth b {
+  color: var(--accent);
+  font-size: 10px;
+}
+.vCard .vMonth .vToday {
+  background: var(--accent);
+  color: #101828;
+  border-radius: 20px;
+}
+.vWeek {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+.vCard .vWeek button {
+  padding: 9px 0;
+}
+.vBits {
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+}
+.vBits div:nth-child(even) {
+  margin-right: 8px;
+}
+.vBits em {
+  display: block;
+  width: 12px;
+  height: 12px;
+  background: #ffffff20;
+  border-radius: 50%;
+  margin: 4px 0;
+}
+.vBits em.lit {
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.vCard[data-kind="Binary clock"] span {
+  text-align: center;
+  letter-spacing: 3px;
+}
+.vScroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  flex: 1;
+  min-height: 0;
+  touch-action: pan-y;
+}
+.vScroll button {
+  margin: 2px 0;
+  width: 100%;
+  justify-content: flex-start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vCard[data-kind="Slideshow"] {
+  background-position: center;
+  background-size: cover;
+}
+.vCard[data-kind="Slideshow"] .vBody {
+  justify-content: end;
+}
+.vCard[data-kind="Slideshow"] button {
+  background: #030817a6;
+}
+.vCard[data-kind="Slideshow"] small {
+  text-shadow: 0 1px 5px #000;
+}
+.vCard[data-kind="Interval timer"] strong {
+  font-size: 19px;
+}
+.vGuides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10000;
+}
+.vGuides div {
+  position: absolute;
+  background: var(--accent);
+  box-shadow: 0 0 5px #ffffff66;
+}
+.vGuides div:first-child {
+  top: 0;
+  width: 1px;
+  height: 100%;
+}
+.vGuides div + div {
+  left: 0;
+  height: 1px;
+  width: 100%;
+}
