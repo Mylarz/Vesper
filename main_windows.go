@@ -2,7 +2,7 @@ package main
 
 import (
 	"embed"
-	"encoding/json"
+
 	web "github.com/jchv/go-webview2"
 	"os"
 	"os/exec"
@@ -44,13 +44,19 @@ func main() {
 			panic(err)
 		}
 	}
-	bind("loadLayout", func() string { b, _ := os.ReadFile(layout); return string(b) })
-	bind("writeLayout", func(s string) error {
-		if len(s) > 8192 || !json.Valid([]byte(s)) {
-			return os.ErrInvalid
+	bind("loadLayout", func() string { return load(layout) })
+	bind("writeLayout", func(s string) error { return save(layout, s) })
+	bind("restoreBackup", func() string { return load(layout + ".bak") })
+	bind("mediaInfo", func() *metadata { return track.Load() })
+	bind("seekSession", func(value float64) {
+		select {
+		case seekRequest <- value:
+		default:
 		}
-		return os.WriteFile(layout, []byte(s), 0600)
 	})
+	bind("readBands", func() *spectrum { return frames.Load() })
+	bind("listenSystem", capture)
+	go mediaThread()
 	bind("desktopAction", func(action string) bool {
 		root := os.Getenv("SystemRoot")
 		switch action {
