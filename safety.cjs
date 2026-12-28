@@ -21,14 +21,22 @@ const { pathToFileURL } = require("node:url");
           hidden: [],
           positions: {},
           memo: "snapshot",
+          widgetEdition: 1,
+          widgetCopies: ["Custom text"],
+          cardData: {
+            vcCustomtext: { text: "First" },
+            vcCustomtext_2: { text: "Second" },
+          },
         });
         Object.assign(window, {
           desktopAction: async () => true,
-          loadLayout: async () => "{}",
-          writeLayout: async (s) => (window.saved = s),
+          loadLayout: async () => sessionStorage.layout || "{}",
+          writeLayout: async (s) => (sessionStorage.layout = s),
+          reloadEditor: () => setTimeout(() => location.reload(), 10),
           healthInfo: async () => ({ safe, hotkey: !safe, version: "123" }),
           factoryLayout: async () => {
-            window.didReset = true;
+            sessionStorage.clear();
+            sessionStorage.reset = "yes";
             return true;
           },
           diagnosticFile: async () => true,
@@ -59,7 +67,22 @@ const { pathToFileURL } = require("node:url");
         assert.ok(await p.evaluate(() => state.displays[0]));
         await p.locator("#pages button").nth(4).click();
         await p.click("#sessionLoad");
+        await p.waitForSelector("#vcCustomtext_2 textarea", {
+          state: "attached",
+        });
         assert.equal(await p.inputValue("#memo textarea"), "snapshot");
+        assert.equal(await p.inputValue("#vcCustomtext_2 textarea"), "Second");
+        assert.equal(await p.inputValue("#vcCustomtext textarea"), "First");
+        await p.evaluate(() => save());
+        assert.equal(
+          await p.evaluate(
+            () =>
+              JSON.parse(sessionStorage.layout).cardData.vcCustomtext_2.text,
+          ),
+          "Second",
+        );
+        await p.keyboard.press("F2");
+        await p.locator("#pages button").nth(4).click();
       }
       assert.equal(await p.isDisabled("#overlay"), recovery);
       assert.equal(await p.isDisabled("#wallpaper"), recovery);
@@ -76,10 +99,15 @@ const { pathToFileURL } = require("node:url");
       );
       await p.click("#factory");
       await p.click("#keepLayout");
-      assert.equal(await p.evaluate(() => !!window.didReset), false);
+      assert.equal(await p.evaluate(() => !!sessionStorage.reset), false);
       await p.click("#factory");
-      await p.click("#resetNow");
-      await p.waitForFunction(() => window.didReset);
+      await Promise.all([p.waitForEvent("load"), p.click("#resetNow")]);
+      await p.waitForFunction(
+        () =>
+          sessionStorage.reset &&
+          document.querySelector("#emergency").innerText.length > 0,
+      );
+      assert.equal(await p.locator("#vcCustomtext_2").count(), 0);
       assert.deepEqual(errors, []);
       await p.close();
       console.log(

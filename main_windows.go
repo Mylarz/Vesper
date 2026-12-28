@@ -209,6 +209,14 @@ func main() {
 	})
 	html := strings.Replace(read("index.html"), "/*STYLE*/", bundle("style.css studio.css widgets.css visuals.css dock.css safety.css"), 1)
 	script := fmt.Sprintf("const mode=%q;\n", mode) + bundle("app.js studio.js widgets.js visuals.js dock.js safety.js") + "\nboot();"
-	w.SetHtml(strings.Replace(html, "/*SCRIPT*/", script, 1))
+	page := strings.Replace(html, "/*SCRIPT*/", script, 1)
+	if mode == "editor" {
+		bind("reloadEditor", func() {
+			capture(false)
+			overlayMode(hwnd, false, 0)
+			w.Dispatch(func() { w.SetHtml(page) })
+		})
+	}
+	w.SetHtml(page)
 	w.Run()
 }

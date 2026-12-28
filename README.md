@@ -1,7 +1,11 @@
 # Vesper
 :3
 
-Private Windows 11 x64 desktop preview. Built with Go and WebView2. Requires the Microsoft Edge WebView2 Runtime. This is an unsigned development build.
+Private Windows 11 x64 desktop beta. Built with Go and WebView2. Requires the Microsoft Edge WebView2 Runtime. This is an unsigned development build.
+
+## First run
+
+For a first test, extract the portable ZIP and run Vesper.exe as your normal user. Leave startup off. The portable and installed versions share local settings. The installer targets %LOCALAPPDATA%/Programs/Vesper and adds Start menu shortcuts. Vesper leaves Explorer, the taskbar and your saved wallpaper in place.
 
 ## Start
 
@@ -13,6 +17,12 @@ Use the per-user installer or run Vesper.exe directly. Exit any existing instanc
 4. F3 switches between the editor and a clipped desktop widget window. The gaps leave the desktop accessible. The widgets show Vesper's own background. Use the tray icon to restore the editor, hide it, stop helpers or quit. Closing the editor exits both helpers.
 5. The music note opens local tracks. The system player option returns to Windows media controls. Windows app metadata, artwork and seeking depend on the active media session. The standalone island controls the Windows session.
 
+## Library
+
+The Windows catalog includes 51 widget types. The browser preview includes 47. Right-click a supported widget to duplicate it. Thirty types support duplication with eight extra instances across the layout. Alarms are visual and require Vesper to stay open. The scene picker includes 36 generated scenes. Windows output analysis expects a float32 mix format.
+
+Use Pin app to choose up to 24 local EXE files. Right-click a dock icon for grouped windows. Enable Window previews to use DWM thumbnails. Save and load widget layouts by display in Workspace. Each desktop layer uses one display at a time.
+
 ## Controls
 
 - Drag a widget to move it. Alt-scroll to resize. Right-click for opacity, layer order, stacking and hiding. Double-click a stack to cycle. Ctrl+Z and Ctrl+Y undo and redo layout changes.
@@ -23,28 +33,43 @@ Use the per-user installer or run Vesper.exe directly. Exit any existing instanc
 
 ## Recovery
 
-Exit Vesper, then launch Vesper.exe --safe for a separate layout. The app stores local settings, notes and reminders in %LOCALAPPDATA%/Vesper/layout.json. The previous saved state is layout.json.bak. The Performance panel restores the previous snapshot. Startup is opt-in. The uninstaller offers to remove settings and cache separately.
+Use the tray to return to the editor or quit. Check Performance for emergency shortcut availability. Ctrl+Alt+Shift+F10 requests exit and forces Vesper to close after 2.5 seconds if still running. If registration fails and the tray stops responding, end Vesper in Task Manager.
+
+Start Vesper Safe Mode or run Vesper.exe --safe after quitting. Recovery starts with a clean layout, separate browser data and desktop layers disabled. Two consecutive unclean exits with no more than 180 seconds between launch attempts trigger recovery on the third start. Quit cleanly and restart to retry normal mode.
+
+Layouts, notes and reminders live in %LOCALAPPDATA%/Vesper/layout.json. Performance offers the previous save (.bak), the start of the session (.session) and the layout before the last reset (.before-reset). Restoring or resetting reloads the editor and drops session-only imports. A reset from recovery also resets the normal layout. Dock pins live separately. Diagnostics writes a local text report.
+
+After updating, Vesper Previous starts the retained executable with --safe. Back up your settings before testing older builds. Uninstall through Windows Settings. Removing settings and cache is optional.
 
 ## Build and verification
 
-Install Go 1.25.5 or newer, Python 3, Node with Playwright, Chromium and NSIS 3. Use a Windows x64 terminal. Run each step after the previous one succeeds.
+Use Go 1.25.5 or newer, Python 3, Node with Playwright, Chromium and NSIS 3 on Windows x64. Include Go's binary directory on PATH. Set CHROME to override Playwright's browser.
 
 ```powershell
+go install github.com/akavel/rsrc@v0.10.2
+go run ./tools/icon
+rsrc -arch amd64 -ico Vesper.ico -o icon_windows_amd64.syso
 go test ./...
 go vet ./...
 python preview.py
-node smoke.cjs
-node bridge.cjs
+foreach ($suite in 'smoke','bridge','widgets','dock','visuals','safety') {
+    node "$suite.cjs"
+    if ($LASTEXITCODE) { throw "$suite failed" }
+}
 go build -trimpath -ldflags="-H windowsgui -s -w" -o Vesper.exe .
 makensis setup.nsi
 ```
 
-Set CHROME to a Chromium executable path to override Playwright's browser. The HTML preview omits native controls. The bridge suite uses test data for the native methods and weather service. It does not exercise COM or Win32.
+## Windows acceptance checklist
 
-## Remaining work
+Browser tests simulate Windows calls and weather. Native Windows tests and benchmarks remain outstanding.
 
-- Windows hardware validation of installation, removal, DPI changes, Explorer restarts, tray recovery, startup, overlays, audio endpoint changes, media sessions and real fullscreen games. The wallpaper host relies on Explorer's undocumented WorkerW layout.
-- Native memory, CPU, GPU and frame pacing benchmarks. Frame limits are settings, not measured performance. The renderer uses Canvas 2D and WebView2. No direct GPU renderer or memory budget guarantee.
-- One active display per layer. Independent saved monitor layouts, concurrent per-monitor wallpapers and persistent imported videos remain open. System audio currently expects a float32 mix format.
-- Full taskbar replacement, arbitrary pinned programs, grouped folders, window thumbnails, icon packs, notification badges and a widget duplication workflow remain open.
-- GPU temperature and network telemetry, Bluetooth, brightness and microphone events, broader wallpaper and companion options, signed builds, automatic crash recovery and a verified local updater remain open. Updates currently use a replacement installer.
+1. Launch the portable build, check the shortcut status, save a note and duplicate a text widget. Restart and check both copies.
+2. Test the tray, emergency exit, safe mode, reset and snapshot restore with disposable data.
+3. Test wallpaper attachment, Explorer restart, DPI changes, display removal, overlay input and fullscreen games. The wallpaper helper depends on Explorer's undocumented WorkerW layout.
+4. Switch audio devices, test media sessions, pin and unpin an app, inspect thumbnails and measure idle CPU, memory, GPU usage and frame pacing.
+5. Test installation, startup opt-in and removal, upgrade, previous version and uninstall in a disposable Windows account.
+
+## Open work
+
+Concurrent per-display wallpapers, persistent media imports, taskbar hiding, dock folders, custom icon packs, notification badges, Bluetooth, brightness, microphone events and advanced GPU and network telemetry remain open. The renderer uses Canvas 2D and WebView2. Frame limits are targets. Builds are unsigned. Updates use a replacement NSIS installer. A custom wizard and online updates remain open.

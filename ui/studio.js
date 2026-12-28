@@ -637,16 +637,7 @@ function initWindows() {
     };
   }
   $("#restore").onclick = async () => {
-    const raw = await window.restoreBackup();
-    if (raw) {
-      migrate(JSON.parse(raw));
-      refresh();
-      save();
-      $("#memo textarea").value = state.memo || "";
-      $("#reminder input").value = state.target || "";
-      renderTasks();
-      $("#stats").textContent = "Restored previous layout";
-    }
+    await applySnapshot(await window.restoreBackup());
   };
   $("#apps").onclick = async () => {
     const row = $("#windows");

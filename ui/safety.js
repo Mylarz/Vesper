@@ -2,7 +2,15 @@ let recoverySession = false;
 let renderFrames = 0,
   renderTime = 0,
   previousTick = performance.now();
-const safetyDefaults = JSON.stringify(state);
+async function applySnapshot(raw) {
+  if (!raw) return toast("No saved snapshot available");
+  try {
+    await window.writeLayout(raw);
+    window.reloadEditor();
+  } catch {
+    toast("Restore failed. Check layout storage.");
+  }
+}
 function refreshRecoveryControls() {
   if (mode !== "editor") return;
   const disabled = [
@@ -46,14 +54,7 @@ async function setupSafety() {
         $("#recoveryMessage").textContent = "No saved snapshot available.";
         return;
       }
-      const snapshot = JSON.parse(raw);
-      migrate(snapshot);
-      refresh();
-      save();
-      $("#memo textarea").value = state.memo || "";
-      $("#reminder input").value = state.target || "";
-      renderTasks();
-      $("#recoveryMessage").textContent = "Snapshot restored.";
+      await applySnapshot(raw);
     };
   }
   $("#factory").onclick = () => $("#confirmReset").showModal();
@@ -65,18 +66,7 @@ async function setupSafety() {
         "Reset failed. Your saved settings remain available.";
       return;
     }
-    for (const key of Object.keys(state)) delete state[key];
-    Object.assign(state, JSON.parse(safetyDefaults));
-    state.hidden = [...extras];
-    state.loopback = false;
-    state.paused = recoverySession || state.paused;
-    back.length = forward.length = 0;
-    $("#memo textarea").value = "";
-    $("#reminder input").value = "";
-    renderTasks();
-    $("#clearMedia").click();
-    $("#recoveryMessage").textContent =
-      "Layout reset. Reopen Vesper for a clean session.";
+    window.reloadEditor();
   };
   $("#display").addEventListener("change", () => {
     const id = $("#display").value;
