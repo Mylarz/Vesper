@@ -17,6 +17,14 @@ Use the per-user installer or run Vesper.exe directly. Exit any existing instanc
 4. F3 switches between the editor and a clipped desktop widget window. The gaps leave the desktop accessible. The widgets show Vesper's own background. Use the tray icon to restore the editor, hide it, stop helpers or quit. Closing the editor exits both helpers.
 5. The music note opens local tracks. The system player option returns to Windows media controls. Windows app metadata, artwork and seeking depend on the active media session. The standalone island controls the Windows session.
 
+## Windows taskbar and Wallpaper Engine
+
+The Windows taskbar and Start menu stay available. The grid icon in Vesper opens the Windows Applications folder. Use F2, Dock & island, Pin app for a local executable on a fixed drive. A pin opens its app or focuses its matching window. Multiple matching windows open a list. Matching uses the executable path, so launchers that start another process sometimes reopen. For Store apps without a selectable EXE, use Start or All Windows apps.
+
+For a personal Windows wallpaper or Wallpaper Engine, choose the wallpaper in its own app first. In Vesper, open F2, Workspace, Use Windows or Wallpaper Engine. This stops Vesper's wallpaper helper for the session, pauses the editor background and clips the editor to the widgets and dock. The desktop shows through the gaps. Widget interiors use a dark backing. The control center temporarily covers the work area when open. Return with F3 while Vesper has focus or click its tray icon. Choose this mode again after restarting.
+
+Optional playlist controls require pinning the genuine wallpaper32.exe or wallpaper64.exe from your Wallpaper Engine installation. Run Wallpaper Engine, select a playlist, then open Workspace, Wallpaper Engine controls. Pause, Resume and Next wallpaper send commands for all displays. The status reports dispatch only. Use Wallpaper Engine itself to browse or select a specific wallpaper. Vesper does not edit Wallpaper Engine settings. See https://help.wallpaperengine.io/en/functionality/cli.html for command details.
+
 ## Library
 
 The Windows catalog includes 51 widget types. The browser preview includes 47. Right-click a supported widget to duplicate it. Thirty types support duplication with eight extra instances across the layout. Alarms are visual and require Vesper to stay open. The scene picker includes 36 generated scenes. Windows output analysis expects a float32 mix format.

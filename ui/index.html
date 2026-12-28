@@ -49,6 +49,12 @@
 <p>Desktop layers</p>
 <label>Display<select id="display"></select></label>
 <div id="displaySlots"><button id="displaySave">Save display layout</button><button id="displayLoad">Load display layout</button></div><div><button id="overlay">Show desktop widgets</button><button id="wallpaper">Start wallpaper</button><button id="floating">Float island</button></div>
+<button id="externalDesktop">Use Windows or Wallpaper Engine</button>
+<p>Keep your own wallpaper behind the dock and widgets. F3 returns to the editor.</p>
+<details id="engineDetails"><summary>Wallpaper Engine controls</summary>
+<p>Pin wallpaper32.exe or wallpaper64.exe under Dock. Start Wallpaper Engine and choose a playlist there. Controls apply to all displays.</p>
+<div id="engineActions"><button disabled data-engine="pause">Pause</button><button disabled data-engine="play">Resume</button><button disabled data-engine="nextWallpaper">Next wallpaper</button></div>
+<p id="engineStatus" role="status"></p></details>
 <p id="feedback" role="status">Layers stop when you exit Vesper.</p>
 <label>Launch at sign-in<input id="login" type="checkbox"></label>
 </div>

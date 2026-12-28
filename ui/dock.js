@@ -212,6 +212,27 @@ function installDock() {
     if (fingerprint === key) return;
     fingerprint = key;
     pinList();
+    const engine = rows.find(
+      (item) => item.Pinned && /^wallpaper(32|64)$/i.test(item.Name),
+    );
+    for (const button of all("[data-engine]")) {
+      button.disabled = !engine || !window.engineControl;
+      button.onclick = async () => {
+        if (!engine) return;
+        const sent = await window.engineControl(
+          engine.Key,
+          button.dataset.engine,
+        );
+        $("#engineStatus").textContent = sent
+          ? "Command sent to " + engine.Name + "."
+          : "Check the pinned Wallpaper Engine app.";
+      };
+    }
+    if (!engine)
+      $("#engineStatus").textContent =
+        "Waiting for a pinned Wallpaper Engine app.";
+    else if ($("#engineStatus").textContent.startsWith("Waiting"))
+      $("#engineStatus").textContent = engine.Name + " pinned.";
     all("nav .dockExtra").forEach((el) => el.remove());
     const more = rows.length > limit;
     const shown = rows.slice(0, Math.max(0, limit - (more ? 1 : 0)));
@@ -245,9 +266,10 @@ function installDock() {
     rows = result;
     render();
   };
+  window.addEventListener("resize", render);
   const observer = new MutationObserver(render);
   for (const el of elements)
     observer.observe(el, { attributes: true, attributeFilter: ["hidden"] });
-  make(manager, "Browse all apps", () => open(null));
+  make(manager, "Browse dock apps", () => open(null));
   refreshWindows();
 }

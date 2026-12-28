@@ -364,6 +364,14 @@ func tray(h uintptr) func() {
 	taskbar := win("RegisterWindowMessageW", uintptr(unsafe.Pointer(wide("TaskbarCreated"))))
 	restore := func() { overlayMode(h, false, 0); win("ShowWindow", h, 3); win("SetForegroundWindow", h) }
 	callback := syscall.NewCallback(func(hwnd, msg, a, b uintptr) uintptr {
+		// Exit clipped mode if Windows rearranges the work area or monitors.
+		if overlay && (msg == 0x7e || (msg == 0x1a && a == 0x2f)) {
+			win("PostMessageW", h, 0x8000+112, 0, 0)
+		}
+		if msg == 0x8000+112 && overlay {
+			restore()
+			return 0
+		}
 		if msg == taskbar && taskbar != 0 {
 			call.Call(0, uintptr(unsafe.Pointer(&n)))
 		}

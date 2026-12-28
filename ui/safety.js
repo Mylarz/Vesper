@@ -17,6 +17,7 @@ function refreshRecoveryControls() {
     "#floating",
     "#wallpaper",
     "#overlay",
+    "#externalDesktop",
     "#restore",
     "[data-pref=loopback]",
     "#sessionLoad",

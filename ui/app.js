@@ -51,6 +51,7 @@ const state = {
   mood: 0,
 };
 const paths = {
+  allApps: "M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z",
   settings: "M3 7H7M11 7H21M3 17H13M17 17H21M7 4V10H11V4ZM13 14V20H17V14Z",
   down: "M5 9L12 16L19 9",
   close: "M5 5L19 19M19 5L5 19",
@@ -80,6 +81,7 @@ function button(container, key, label, color) {
   container.append(b);
 }
 const apps = [
+  ["allApps", "All Windows apps", "#78bfff,#4058d8"],
   ["files", "File Explorer", "#60dbff,#2664ef"],
   ["notes", "Notepad", "#ffdf75,#ed932a"],
   ["calc", "Calculator", "#aaaec4,#393e58"],
@@ -90,7 +92,7 @@ const apps = [
   ["minimize", native ? "Minimize" : "Full screen", "#607188,#202338"],
 ];
 apps.forEach((a) => {
-  if (native || !["files", "notes", "calc"].includes(a[0]))
+  if (native || !["allApps", "files", "notes", "calc"].includes(a[0]))
     button($("nav"), ...a);
 });
 all(".controls").forEach((el) =>
@@ -868,7 +870,7 @@ function frame(now) {
     const startRender=performance.now();
     signal();
     companion();
-    if (!state.paused && state.effect !== -1) draw();
+    if (!state.paused && state.effect !== -1 && !externalDesktop()) draw();
     renderFrames++;renderTime+=performance.now()-startRender;
   }
   if (mode !== "island") {

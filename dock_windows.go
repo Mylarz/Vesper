@@ -10,6 +10,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -168,6 +169,29 @@ func (d *dockState) launch(id string) bool {
 	}
 	return false
 }
+func (d *dockState) engine(id, action string) bool {
+	for _, p := range d.pins {
+		if p.ID != id || !validDockPath(p.Path) {
+			continue
+		}
+		args := engineArgs(filepath.Base(p.Path), action)
+		if args == nil {
+			return false
+		}
+		info, e := os.Stat(p.Path)
+		if e != nil || !info.Mode().IsRegular() {
+			return false
+		}
+		cmd := exec.Command(p.Path, args...)
+		cmd.Dir = filepath.Dir(p.Path)
+		if cmd.Start() != nil {
+			return false
+		}
+		go cmd.Wait()
+		return true
+	}
+	return false
+}
 func dockImagePath(pid uint32) string {
 	h, e := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 	if e != nil {
@@ -199,7 +223,7 @@ func (d *dockState) entries(include bool) []dockEntry {
 	for _, p := range d.pins {
 		add(p.ID, p.Path, true)
 	}
-	if !include {
+	if !include && len(items) == 0 {
 		return items
 	}
 	paths := map[uint32]string{}
@@ -220,6 +244,9 @@ func (d *dockState) entries(include bool) []dockEntry {
 		}
 		i, found := groups[strings.ToLower(path)]
 		if !found {
+			if !include {
+				continue
+			}
 			key := fmt.Sprintf("w-%x-%x", pid, w.ID)
 			i = add(key, path, false)
 			if path == "" {
@@ -361,6 +388,7 @@ func bindDock(bind func(string, any), hwnd uintptr, dir string) {
 	bind("dockSelection", d.finishPick)
 	bind("dockChange", d.change)
 	bind("dockLaunch", d.launch)
+	bind("engineControl", d.engine)
 	bind("dockEntries", d.entries)
 	bind("dockIcon", func(id string) string { return dockIcon(d.images[id]) })
 	bind("dockPreview", func(source uintptr, area [4]int32) bool { return d.show(hwnd, source, area) })

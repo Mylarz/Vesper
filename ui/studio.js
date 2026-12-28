@@ -159,7 +159,7 @@ function applyPrefs() {
   );
   syncCapture();
   movie.hidden = !(backgroundURL && !localImage && state.effect === -1);
-  if (movie.hidden || state.paused || blocked) movie.pause();
+  if (externalDesktop() || movie.hidden || state.paused || blocked) movie.pause();
   else movie.play().catch(() => toast("Video unavailable"));
   sky.hidden = !movie.hidden;
 }
@@ -560,7 +560,7 @@ function initWindows() {
     blocked = state.game && s.Fullscreen;
     syncCapture();
     if (!movie.hidden) {
-      if (blocked || state.paused) movie.pause();
+      if (externalDesktop() || blocked || state.paused) movie.pause();
       else if (movie.paused) movie.play().catch(() => {});
     }
     for (const [id, value] of [
@@ -614,6 +614,10 @@ function initWindows() {
     ["floating", "island"],
   ]) {
     $("#" + id).onclick = async () => {
+      if(key==="wallpaper" && externalDesktop()){
+        $("#feedback").textContent="Return to the editor before starting Vesper wallpaper.";
+        return;
+      }
       const active = await window.layerState(),
         enable = !active[key];
       const ok = await window.setLayer(
@@ -688,7 +692,14 @@ function updateClip() {
     const key = JSON.stringify(pixels);
     if (key !== lastBoxes) {
       lastBoxes = key;
-      window.clipWidgets(pixels);
+      const recover = async () => {
+        if (!transparent || key !== lastBoxes) return;
+        if (await window.overlayMode(false,0)) {
+          updateOverlay(false);
+          toast("Desktop clipping failed. Returned to editor.");
+        }
+      };
+      window.clipWidgets(pixels).then(ok=>{if(ok===false)recover()},recover);
     }
   });
 }
@@ -701,7 +712,13 @@ function animateClip() {
   };
   step();
 }
+let externalActive=false;
+function externalDesktop(){return transparent && externalActive}
 function updateOverlay(on) {
+  if(!on) externalActive=false;
+  document.body.classList.toggle("externalDesktop",on && externalActive);
+  if(on && externalActive) movie.pause();
+  else if(!movie.hidden && !blocked && !state.paused)movie.play().catch(()=>{});
   transparent = on;
   $("#overlay").textContent = on ? "Return to editor" : "Show desktop widgets";
   lastBoxes = "";
@@ -714,6 +731,21 @@ async function toggleOverlay() {
     updateOverlay(!transparent);
 }
 $("#overlay").onclick = toggleOverlay;
+$("#externalDesktop").onclick=async()=>{
+  if(recoverySession || !window.overlayMode)return;
+  const button=$("#externalDesktop"), display=Number($("#display").value);
+  button.disabled=true;
+  try {
+    if(!await window.setLayer("wallpaper",display,false) || (await window.layerState()).wallpaper)
+      throw Error("Vesper wallpaper is still running.");
+    if(!await window.overlayMode(true,display))throw Error("Display unavailable. Select another display.");
+    externalActive=true;
+    $("dialog").close();
+    updateOverlay(true);
+    $("#feedback").textContent="Vesper wallpaper stopped. Your desktop supplies the background.";
+  }catch(error){$("#feedback").textContent=error.message}
+  finally{button.disabled=recoverySession}
+};
 if (mode === "editor" && native) {
   document.addEventListener("transitionrun", animateClip);
   window.addEventListener("resize", animateClip);

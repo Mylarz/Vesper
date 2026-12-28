@@ -25,7 +25,23 @@ const fs = require("node:fs");
           layers = {},
           layout = "{}";
         Object.assign(window, {
-          desktopAction: async (s) => true,
+          desktopAction: async (s) => (window.lastAction = s),
+          dockEntries: async (include) => [
+            ...(include
+              ? [
+                  {
+                    Key: "running1",
+                    Name: "Example",
+                    Pinned: false,
+                    Windows: [{ Title: "Example window", ID: 5 }],
+                  },
+                ]
+              : []),
+            { Key: "pin1", Name: "wallpaper64", Pinned: true, Windows: [] },
+          ],
+          dockIcon: async () => "",
+          engineControl: async (key, action) =>
+            (window.lastCommand = [key, action]),
           loadLayout: async () => layout,
           writeLayout: async (s) => (layout = s),
           sizeIsland: async (open) => (window.expanded = open),
@@ -57,7 +73,8 @@ const fs = require("node:fs");
             overlay = on;
             return true;
           },
-          clipWidgets: async (items) => (window.boxes = items),
+          clipWidgets: async (items) =>
+            window.failClip ? false : (window.boxes = items),
           listApps: async () => [{ Title: "Example window", ID: 5 }],
           focusApp: async () => true,
           listenSystem: async () => {},
@@ -99,12 +116,52 @@ const fs = require("node:fs");
           () =>
             document.querySelector("#music b").textContent === "Example title",
         );
+        await p.click('nav [data-act="allApps"]');
+        assert.equal(await p.evaluate(() => window.lastAction), "allApps");
+        await p.keyboard.press("F2");
+        await p.click("#engineDetails summary");
+        for (const command of ["pause", "play", "nextWallpaper"]) {
+          await p.click('[data-engine="' + command + '"]');
+          assert.deepEqual(await p.evaluate(() => window.lastCommand), [
+            "pin1",
+            command,
+          ]);
+        }
+        await p.evaluate(() => window.setLayer("wallpaper", 0, true));
+        await p.click("#externalDesktop");
+        await p.waitForFunction(
+          () => externalDesktop() && window.boxes?.length > 5,
+        );
+        assert.equal(
+          await p.evaluate(async () => (await window.layerState()).wallpaper),
+          false,
+        );
+        assert.ok(await p.isHidden("#sky"));
+        assert.ok(await p.isVisible("nav"));
+        await p.keyboard.press("F3");
+        await p.waitForFunction(() => !externalDesktop() && !transparent);
+        assert.ok(await p.isVisible("#sky"));
+        await p.evaluate(() => {
+          window.failClip = true;
+        });
+        await p.keyboard.press("F3");
+        await p.waitForFunction(
+          () =>
+            !transparent &&
+            document
+              .querySelector("output")
+              .textContent.includes("clipping failed"),
+        );
+        await p.evaluate(() => {
+          window.failClip = false;
+          window.boxes = [];
+        });
         await p.keyboard.press("F3");
         await p.waitForFunction(() => window.boxes?.length > 5);
         await p.keyboard.press("F3");
         await p.keyboard.press("F2");
         await p.locator("#pages button").nth(2).click();
-        await p.click("summary");
+        await p.click("#cards summary");
         await p.fill("#cities input", "Example");
         await p.click("#cities button");
         await p.click("#results button");

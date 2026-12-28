@@ -184,6 +184,13 @@ func main() {
 	bind("desktopAction", func(action string) bool {
 		root := os.Getenv("SystemRoot")
 		switch action {
+		case "allApps":
+			cmd := exec.Command(filepath.Join(root, "explorer.exe"), "shell:AppsFolder")
+			if cmd.Start() != nil {
+				return false
+			}
+			go cmd.Wait()
+			return true
 		case "recycle":
 			return exec.Command(filepath.Join(root, "explorer.exe"), "shell:RecycleBinFolder").Start() == nil
 		case "mute", "louder", "quieter":
