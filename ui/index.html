@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:">
+<title>Vesper</title>
+<style>/*STYLE*/</style>
+<body>
+<canvas id="sky"></canvas>
+<header><button data-act="settings"><b class="logo">✦</b> Vesper</button><span id="date"></span><button data-act="settings" title="Customize" data-icon="settings"></button><button data-act="minimize" title="Minimize or toggle fullscreen" data-icon="down"></button></header>
+<main>
+<section id="calendar"><small id="month"></small><strong id="day"></strong><div id="week"></div></section>
+<section id="land"><small>BOREALIS</small><canvas id="scene"></canvas><button data-act="wall" title="Next wallpaper" data-icon="next"></button></section>
+<section id="music">
+<div class="art"></div><div class="track"><b>System audio</b><span>Windows media</span></div>
+<div class="controls"></div><input type="range" min="0" max="1000" value="0" aria-label="Seek" hidden>
+</section>
+<section id="clock"><canvas width="360" height="360"></canvas></section>
+<section id="signal"><small> <i></i> SIGNAL &nbsp; / &nbsp; 01</small><button data-act="mood" title="Change expression"><canvas id="face" width="240" height="240"></canvas></button><div class="meter"><canvas width="300" height="108"></canvas><small id="source">AMBIENT</small></div></section>
+</main>
+<aside>
+<button id="pill" data-act="island" aria-expanded="false"><span class="art"></span><b></b><span class="eq">ııııı</span></button>
+<div id="player"><div class="track"><b>System audio</b><span>Windows media</span></div><div class="controls"></div></div>
+</aside>
+<nav></nav>
+<dialog>
+<div><b>Customize Vesper</b><button data-act="close" title="Close" data-icon="close"></button></div>
+<p>Wallpaper</p><div id="walls"></div>
+<p>Widgets</p><div id="toggles"></div>
+<p>Drag widgets to rearrange your desktop.</p>
+<div><button data-act="reset">Reset layout</button><button data-act="motion"></button></div>
+</dialog>
+<input id="picker" type="file" accept="audio/*" multiple hidden>
+<audio></audio>
+<output hidden></output>
+<script>/*SCRIPT*/</script>
+</body></html>
