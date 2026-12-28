@@ -59,6 +59,11 @@
 <label>Top bar<select data-pref="bar"><option>Classic</option><option>Floating</option><option>Pill</option><option>Hidden</option></select></label>
 </article>
 <article id="visuals" hidden>
+<div id="airTools"><button id="viewScene">Clean view · F4</button><button id="captureScene">Save frame</button></div>
+<p id="captureStatus" role="status">Export the current generated wallpaper as a PNG.</p>
+<label>Atmosphere<select data-pref="atmosphere"><option>Off</option><option>Snow</option><option>Rain</option><option>Fireflies</option></select></label>
+<label>Density<input type="range" min="0" max="100" data-pref="density"></label>
+<label>Wind<input type="range" min="-100" max="100" data-pref="wind"></label>
 <div id="scenes"></div>
 <p>Local media</p><div><button id="import">Image or video</button><button id="clearMedia">Clear</button><button data-act="pick">Open audio</button></div>
 <p>Imported media stays in this editor session.</p>
@@ -86,6 +91,7 @@
 <p>Shift-drag the top clock or Ctrl-scroll over it.</p>
 <div class="windows"><button data-act="quieter">Volume −</button><button data-act="mute">Mute</button><button data-act="louder">Volume +</button><button id="returnAudio">System player</button></div>
 <p>Dock</p>
+<label>Icon finish<select data-pref="dockFinish"><option>Color</option><option>Frost</option></select></label>
 <label>Auto-hide<input type="checkbox" data-pref="hideDock"></label>
 <label>Dot matrix<input type="checkbox" data-pref="dots"></label>
 <label>Magnification<input type="range" min="0" max="65" data-pref="magnify"></label>

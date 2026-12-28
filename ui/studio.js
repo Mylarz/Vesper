@@ -139,6 +139,7 @@ function applyPrefs() {
   b.dataset.mode = mode;
   b.dataset.finish = state.finish;
   b.dataset.bar = state.bar;
+  b.dataset.dock = state.dockFinish;
   b.style.setProperty("--accent", state.accent);
   b.style.setProperty("--glassBlur", state.blur + "px");
   b.style.setProperty("--mag", 1 + state.magnify / 100);

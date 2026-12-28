@@ -4,6 +4,10 @@ const $ = (s) => document.querySelector(s),
 const native = typeof window.desktopAction === "function";
 const names = ["Borealis", "Afterglow", "Glacier"];
 const state = {
+  atmosphere: "Off",
+  density: 48,
+  wind: 14,
+  dockFinish: "Color",
   todos: [],
   running: false,
   sizes: {},
@@ -748,7 +752,7 @@ function paint() {
   signal();
   draw();
 }
-function draw() {
+function drawBackground() {
   if (state.effect && renderScene()) return;
   if (state.night) {
     const c = sky.getContext("2d");
@@ -892,6 +896,7 @@ async function boot() {
   }
   initStudio();
   await setupSafety();
+  installAtmosphere();
   clock();
   setInterval(clock, 1000);
   refresh();

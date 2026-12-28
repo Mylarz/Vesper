@@ -23,6 +23,14 @@ The Windows catalog includes 51 widget types. The browser preview includes 47. R
 
 Use Pin app to choose up to 24 local EXE files. Right-click a dock icon for grouped windows. Enable Window previews to use DWM thumbnails. Save and load widget layouts by display in Workspace. Each desktop layer uses one display at a time.
 
+## Atmosphere and frame export
+
+In Scenes, choose Snow, Rain or Fireflies. Adjust density and wind. These effects apply to generated scenes and default to Off. Reduced motion keeps the particles still. Battery saving reduces particle count when eco mode is active.
+
+Press F4 or double-click the wallpaper in the editor for a clean view. Escape returns to the editor. Clean view resets on restart. The dock finish selector offers Color or Frost.
+
+Save frame exports the rendered wallpaper without widgets, at the current rendering resolution. The browser downloads a PNG. Windows saves it under %LOCALAPPDATA%/Vesper/Frames. Exports remain after uninstall. Local images and videos are excluded.
+
 ## Controls
 
 - Drag a widget to move it. Alt-scroll to resize. Right-click for opacity, layer order, stacking and hiding. Double-click a stack to cycle. Ctrl+Z and Ctrl+Y undo and redo layout changes.
@@ -52,7 +60,7 @@ rsrc -arch amd64 -ico Vesper.ico -o icon_windows_amd64.syso
 go test ./...
 go vet ./...
 python preview.py
-foreach ($suite in 'smoke','bridge','widgets','dock','visuals','safety') {
+foreach ($suite in 'smoke','bridge','widgets','dock','visuals','safety','atmosphere') {
     node "$suite.cjs"
     if ($LASTEXITCODE) { throw "$suite failed" }
 }

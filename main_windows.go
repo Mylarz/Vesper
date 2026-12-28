@@ -129,6 +129,7 @@ func main() {
 
 	bind("systemStatus", func() systemInfo { return status(hwnd) })
 	if mode == "editor" {
+		bind("exportScene", func(data string) string { return exportFrame(dir, data) })
 		bind("diagnosticFile", func() bool { return diagnostics(dir, version, safe, hotkey) })
 		bind("sessionSnapshot", func(which string) string {
 			p := filepath.Join(dir, "layout.json")
@@ -208,7 +209,7 @@ func main() {
 		return true
 	})
 	html := strings.Replace(read("index.html"), "/*STYLE*/", bundle("style.css studio.css widgets.css visuals.css dock.css safety.css"), 1)
-	script := fmt.Sprintf("const mode=%q;\n", mode) + bundle("app.js studio.js widgets.js visuals.js dock.js safety.js") + "\nboot();"
+	script := fmt.Sprintf("const mode=%q;\n", mode) + bundle("app.js studio.js widgets.js visuals.js dock.js safety.js atmosphere.js") + "\nboot();"
 	page := strings.Replace(html, "/*SCRIPT*/", script, 1)
 	if mode == "editor" {
 		bind("reloadEditor", func() {
