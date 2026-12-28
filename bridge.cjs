@@ -140,7 +140,7 @@ const fs = require("node:fs");
             if (widget.hidden) throw Error(widget.id);
           }
         });
-        assert.equal(await p.locator("section:visible").count(), 21);
+        assert.equal(await p.locator("section:visible").count(), 51);
       } else if (mode === "island") {
         await p.click("#pill");
         assert.equal(await p.evaluate(() => window.expanded), true);

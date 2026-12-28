@@ -2,8 +2,10 @@ package main
 
 import (
 	"embed"
+	"fmt"
 	"golang.org/x/sys/windows"
 	"log"
+	"time"
 
 	web "github.com/jchv/go-webview2"
 	"os"
@@ -25,6 +27,16 @@ func read(name string) string {
 	return string(data)
 }
 
+func bundle(names string) string {
+	var out strings.Builder
+	for _, name := range strings.Fields(names) {
+		if b, err := files.ReadFile("ui/" + name); err == nil {
+			out.Write(b)
+			out.WriteByte('\n')
+		}
+	}
+	return out.String()
+}
 func main() {
 	runtime.LockOSThread()
 	dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "Vesper")
@@ -48,11 +60,36 @@ func main() {
 		defer f.Close()
 		log.SetOutput(f)
 	}
-	if len(os.Args) == 2 && os.Args[1] == "--safe" {
-		layout = filepath.Join(dir, "safe.json")
+	version := runtimeVersion()
+	if version == "" {
+		return
+	}
+	safe, hotkey := false, false
+	if mode == "editor" {
+		manual := len(os.Args) == 2 && os.Args[1] == "--safe"
+		recovery, clean, err := beginLaunch(dir, time.Now(), manual)
+		if err != nil {
+			log.Print("Startup guard unavailable: ", err)
+		}
+		safe = recovery
+		if safe {
+			layout = filepath.Join(dir, "safe.json")
+		} else if err := checkpoint(layout); err != nil {
+			log.Print("Checkpoint failed: ", err)
+		}
+		defer func() {
+			if r := recover(); r != nil {
+				panic(r)
+			}
+			clean()
+		}()
+	}
+	profile := "Edge"
+	if safe {
+		profile = "RecoveryEdge"
 	}
 
-	w := web.NewWithOptions(web.WebViewOptions{DataPath: filepath.Join(dir, "Edge"), AutoFocus: true, WindowOptions: web.WindowOptions{Title: "Vesper", Width: 1100, Height: 700, Center: true}})
+	w := web.NewWithOptions(web.WebViewOptions{DataPath: filepath.Join(dir, profile), AutoFocus: true, WindowOptions: web.WindowOptions{Title: "Vesper", IconId: 1, Width: 1100, Height: 700, Center: true}})
 	if w == nil {
 		panic("WebView2 unavailable")
 	}
@@ -60,6 +97,7 @@ func main() {
 	hwnd := uintptr(w.Window())
 	if mode == "editor" {
 		win("ShowWindow", hwnd, 3)
+		hotkey = emergency(hwnd)
 		clean := tray(hwnd)
 		defer clean()
 		defer stopChild("island")
@@ -81,14 +119,41 @@ func main() {
 			panic(err)
 		}
 	}
-	bind("loadLayout", func() string { return load(layout) })
+	bind("loadLayout", func() string {
+		if safe {
+			return ""
+		}
+		return load(layout)
+	})
+	bind("healthInfo", func() map[string]any { return map[string]any{"safe": safe, "hotkey": hotkey, "version": version} })
+
 	bind("systemStatus", func() systemInfo { return status(hwnd) })
 	if mode == "editor" {
-		bind("overlayMode", func(active bool, index int) bool { return overlayMode(hwnd, active, index) })
+		bind("diagnosticFile", func() bool { return diagnostics(dir, version, safe, hotkey) })
+		bind("sessionSnapshot", func(which string) string {
+			p := filepath.Join(dir, "layout.json")
+			switch which {
+			case "session":
+				return load(p + ".session")
+			case "reset":
+				return load(p + ".before-reset")
+			}
+			return ""
+		})
+		bind("factoryLayout", func() bool {
+			stopChild("island")
+			stopChild("wallpaper")
+			overlayMode(hwnd, false, 0)
+			return resetLayout(filepath.Join(dir, "layout.json")) == nil
+		})
+		bind("overlayMode", func(active bool, index int) bool { return (!safe || !active) && overlayMode(hwnd, active, index) })
 		bind("clipWidgets", func(boxes [][5]float64) bool { return clipWidgets(hwnd, boxes) })
 		bind("layerState", layers)
-		bind("setLayer", layer)
-		bind("setStartup", startup)
+		bind("setLayer", func(name string, i int, on bool) bool { return (!safe || !on) && layer(name, i, on) })
+		bind("setStartup", func(on bool) bool { return (!safe || !on) && startup(on) })
+		if !safe {
+			bindDock(bind, hwnd, dir)
+		}
 		bind("listApps", running)
 		bind("focusApp", activate)
 		bind("writeLayout", func(s string) error { return save(layout, s) })
@@ -96,7 +161,7 @@ func main() {
 	} else if mode == "island" {
 		bind("sizeIsland", func(open bool, zoom, x float64) { islandSize(hwnd, mon, open, zoom, x) })
 	}
-	if mode != "wallpaper" {
+	if mode != "wallpaper" && !safe {
 		bind("systemVolume", volume)
 	}
 	bind("mediaInfo", func() *metadata { return track.Load() })
@@ -107,8 +172,12 @@ func main() {
 		}
 	})
 	bind("readBands", func() *spectrum { return frames.Load() })
-	bind("listenSystem", capture)
-	if mode != "wallpaper" {
+	bind("listenSystem", func(on bool) {
+		if !safe {
+			capture(on)
+		}
+	})
+	if mode != "wallpaper" && !safe {
 		go mediaThread()
 	}
 	bind("desktopAction", func(action string) bool {
@@ -138,7 +207,8 @@ func main() {
 		}
 		return true
 	})
-	html := strings.Replace(read("index.html"), "/*STYLE*/", read("style.css")+read("studio.css"), 1)
-	w.SetHtml(strings.Replace(html, "/*SCRIPT*/", "const mode=\""+mode+"\";\n"+read("app.js")+"\n"+read("studio.js"), 1))
+	html := strings.Replace(read("index.html"), "/*STYLE*/", bundle("style.css studio.css widgets.css visuals.css dock.css safety.css"), 1)
+	script := fmt.Sprintf("const mode=%q;\n", mode) + bundle("app.js studio.js widgets.js visuals.js dock.js safety.js") + "\nboot();"
+	w.SetHtml(strings.Replace(html, "/*SCRIPT*/", script, 1))
 	w.Run()
 }

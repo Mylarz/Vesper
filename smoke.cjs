@@ -83,7 +83,7 @@ const { pathToFileURL } = require("node:url");
       }
       return results.size;
     });
-    assert.equal(count, 20);
+    assert.equal(count, 36);
     console.log(count + " distinct rendered scenes");
     await p.evaluate(() => {
       state.effect = 1;

@@ -321,11 +321,11 @@ function layout() {
   }
 }
 let z = 1;
-for (const el of widgets) {
+function bindWidgetDrag(el) {
   el.onpointerdown = (e) => {
     if (
       state.locked ||
-      e.target.closest("button,input,textarea,form,#tasks div") ||
+      e.target.closest("button,input,textarea,form,#tasks div,select,[contenteditable],[data-nodrag]") ||
       e.button !== 0
     )
       return;
@@ -356,6 +356,7 @@ for (const el of widgets) {
     };
   };
 }
+widgets.forEach(bindWidgetDrag);
 function refresh() {
   layout();
   $("#land small").textContent = names[state.wall].toUpperCase();
@@ -860,9 +861,11 @@ function frame(now) {
     if (!state.paused)
       t += (Math.min(0.1, (now - last) / 1000) * state.speed) / 100;
     last = now;
+    const startRender=performance.now();
     signal();
     companion();
     if (!state.paused && state.effect !== -1) draw();
+    renderFrames++;renderTime+=performance.now()-startRender;
   }
   if (mode !== "island") {
     if (blocked || document.hidden || (state.paused && audio.paused))
@@ -888,6 +891,7 @@ async function boot() {
     all(".track b").forEach((e) => (e.textContent = "Music"));
   }
   initStudio();
+  await setupSafety();
   clock();
   setInterval(clock, 1000);
   refresh();

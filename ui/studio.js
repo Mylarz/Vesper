@@ -163,6 +163,8 @@ function applyPrefs() {
   sky.hidden = !movie.hidden;
 }
 function initStudio() {
+  if(typeof installWidgets==="function")installWidgets();
+  if(typeof installVisuals==="function")installVisuals();
   document.body.classList.toggle("web", !native);
   if (mode === "island") {
     bar.onpointerdown = null;
@@ -265,6 +267,7 @@ function initStudio() {
       } catch {}
     }, 1500);
   }
+  if(typeof installDock==="function")installDock();
 }
 function initDock() {
   let dragging = null;
@@ -780,9 +783,8 @@ function companion() {
     g.restore();
   }
 }
-function renderScene() {
-  const c = sky.getContext("2d"),
-    id = state.effect,
+function renderScene(target = sky, id = state.effect) {
+  const c = target.getContext("2d"), W=target.width,H=target.height,
     R = Math.min(W, H),
     e = energy;
   if (id === -1) {
@@ -1290,4 +1292,3 @@ async function refreshWindows() {
   }
   animateClip();
 }
-boot();

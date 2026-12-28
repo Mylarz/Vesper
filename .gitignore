@@ -1,3 +1,6 @@
 Vesper.exe
 Vesper.html
 Vesper-Setup-x64.exe
+
+*.syso
+Vesper.ico

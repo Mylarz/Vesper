@@ -305,7 +305,7 @@ func overlayMode(h uintptr, active bool, index int) bool {
 	return true
 }
 func clipWidgets(h uintptr, boxes [][5]float64) bool {
-	if !overlay || len(boxes) == 0 || len(boxes) > 60 {
+	if !overlay || len(boxes) == 0 || len(boxes) > 160 {
 		return false
 	}
 	create := gdi.NewProc("CreateRoundRectRgn")
@@ -354,7 +354,10 @@ func tray(h uintptr) func() {
 	n.ID = 1
 	n.Flags = 7
 	n.Message = 0x8201
-	n.Icon = win("LoadIconW", 0, 32512)
+	n.Icon = win("GetClassLongPtrW", h, ^uintptr(13))
+	if n.Icon == 0 {
+		n.Icon = win("LoadIconW", 0, 32512)
+	}
 	copy(n.Tip[:], syscall.StringToUTF16("Vesper • click to restore"))
 	call := windows.NewLazySystemDLL("shell32.dll").NewProc("Shell_NotifyIconW")
 	var old uintptr

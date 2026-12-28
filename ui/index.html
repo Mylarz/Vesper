@@ -48,7 +48,7 @@
 <div class="windows">
 <p>Desktop layers</p>
 <label>Display<select id="display"></select></label>
-<div><button id="overlay">Show desktop widgets</button><button id="wallpaper">Start wallpaper</button><button id="floating">Float island</button></div>
+<div id="displaySlots"><button id="displaySave">Save display layout</button><button id="displayLoad">Load display layout</button></div><div><button id="overlay">Show desktop widgets</button><button id="wallpaper">Start wallpaper</button><button id="floating">Float island</button></div>
 <p id="feedback" role="status">Layers stop when you exit Vesper.</p>
 <label>Launch at sign-in<input id="login" type="checkbox"></label>
 </div>
@@ -101,8 +101,14 @@
 <label>Reduce transitions<input type="checkbox" data-pref="reduced"></label>
 <div><button data-act="motion"></button><button id="restore" class="windows">Restore backup</button></div>
 <p id="stats"></p>
+<div id="health" class="windows">
+<small>RECOVERY</small><p id="meterReadout"></p><p id="emergency"></p>
+<p role="status" id="recoveryMessage"></p>
+<div><button id="sessionLoad">Previous session</button><button id="resetLoad">Before reset</button><button id="report">Save diagnostics</button><button id="factory">Reset settings</button></div>
+</div>
 </article>
 </dialog>
+<dialog id="confirmReset"><b>Reset Vesper settings?</b><p>This stops desktop layers and resets preferences, widgets, notes and reminders. A local recovery copy is kept. Pinned apps and Windows startup settings stay unchanged.</p><div><button id="keepLayout">Cancel</button><button id="resetNow">Reset settings</button></div></dialog>
 <dialog id="edit"><div id="editTools"></div></dialog>
 <dialog id="switcher"><div><b>Running windows</b><button id="dismiss">Close</button></div><div id="windows"></div></dialog>
 <input type="file" id="mediaFile" accept="image/*,video/*" hidden>
