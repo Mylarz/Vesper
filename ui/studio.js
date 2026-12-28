@@ -29,6 +29,8 @@ function editor(el){
  run("Smaller",()=>adjust(el,-.15));run("Larger",()=>adjust(el,.15))
  run("Opacity",()=>{remember();state.opacity[el.id]=((state.opacity[el.id]||25)+20)%100;layout();save()})
  run("Bring forward",()=>{remember();state.layerOrder[el.id]=++z;layout();save()})
+ run("Stack with…",()=>stackMenu(el))
+ run("Cycle stack",()=>cycle(el))
  run("Hide",()=>{remember();state.hidden.push(el.id);refresh();save()})
  $("#edit").showModal()
 }
@@ -67,7 +69,7 @@ function initStudio(){
  fields.forEach(el=>el.oninput=()=>{
  const key=el.dataset.pref
  state[key]=el.type==="checkbox"?el.checked:typeof state[key]==="number"?Number(el.value):el.value
- if(key==="minutes"){state.minutes=Math.min(120,Math.max(1,state.minutes));resetFocus()}
+ if(key==="running")refreshWindows();if(key==="minutes"){state.minutes=Math.min(120,Math.max(1,state.minutes));resetFocus()}
  layout();if(mode!=="island"&&(state.paused||key==="resolution")){paint();companion()}save()
  })
  $("#undo").onclick=()=>historyStep(back,forward);$("#redo").onclick=()=>historyStep(forward,back)
@@ -87,7 +89,7 @@ function initStudio(){
  updateClip()
  })
  document.addEventListener("click",e=>{if(["standard","night"].includes(e.target.closest("button")?.dataset.act))back.length=forward.length=0})
- initDock();initTools()
+ initDock();initTools();initExtras()
  if(native)initWindows()
  if(mode!=="editor"){
  let lastConfig=""
@@ -143,7 +145,10 @@ function updateTools(){
  $("#moon span").textContent=Math.round(50*(1-cos(phase*TAU)))+"% illuminated"
  }
  timeline.value=seek.value;timeline.hidden=seek.hidden
- $("#vinyl").classList.toggle("playing",!audio.paused||(!list.length&&meta?.Playing))
+ for(const id of ["vinyl","tape"])$("#"+id).classList.toggle("playing",!!(!audio.paused||(!list.length&&meta?.Playing)))
+ $("#tape span").textContent=$("#music .track b").textContent
+ if(mode==="editor"&&!$("#weather").hidden&&state.location&&Date.now()>nextWeather)forecast()
+
  $("#stats").textContent=(blocked?"Paused for fullscreen":limit()+" fps limit")+" · "+W+" × "+H+" · "+widgets.filter(x=>!x.hidden).length+" visible widgets"
 }
 function initTools(){
@@ -211,7 +216,7 @@ function initWindows(){
  },45)
  async function poll(){
  if(!window.systemStatus)return
- const s=await window.systemStatus()
+ const s=await window.systemStatus();if(mode==="editor")refreshWindows()
  eco=state.batterySaver&&!s.AC;blocked=state.game&&s.Fullscreen
  if(!movie.hidden){if(blocked||state.paused)movie.pause();else if(movie.paused)movie.play().catch(()=>{})}
  for(const [id,value] of [["system",s.Memory],["cpu",s.CPU],["storage",s.Total?100*(1-s.Free/s.Total):0]]){
@@ -245,7 +250,7 @@ function initWindows(){
  }
  $("#restore").onclick=async()=>{
  const raw=await window.restoreBackup()
- if(raw){Object.assign(state,JSON.parse(raw));refresh();save();$("#stats").textContent="Restored previous layout"}
+ if(raw){Object.assign(state,JSON.parse(raw));refresh();save();$("#memo textarea").value=state.memo||"";$("#reminder input").value=state.target||"";renderTasks();$("#stats").textContent="Restored previous layout"}
  }
  $("#apps").onclick=async()=>{
  const row=$("#windows");row.replaceChildren()
@@ -427,5 +432,83 @@ function renderScene(){
  }
  }
  c.restore();return true
+}
+
+let nextWeather=0,appKey=""
+function stackMenu(el){
+ const row=$("#editTools");row.replaceChildren()
+ widgets.forEach((other,i)=>{
+ if(other.hidden||el===other)return
+ make(row,labels[i],()=>{
+ remember()
+ const main=$("main").getBoundingClientRect(),b=other.getBoundingClientRect(),r=el.getBoundingClientRect()
+ state.positions[el.id]=[(b.x-main.x)/Math.max(1,main.width-r.width),(b.y-main.y)/Math.max(1,main.height-r.height)]
+ state.layerOrder[el.id]=++z
+ $("#edit").close();layout();save()
+ })
+ })
+ if(!row.children.length)make(row,"No other visible widgets",()=>$("#edit").close())
+ $("#edit").showModal()
+}
+function cycle(el){
+ const a=el.getBoundingClientRect()
+ const others=widgets.filter(x=>{const b=x.getBoundingClientRect();return x!==el&&!x.hidden&&Math.abs(a.left-b.left)<10&&Math.abs(a.top-b.top)<10})
+ if(!others.length)return toast("No widget underneath")
+ remember()
+ const next=others.sort((x,y)=>Number(x.style.zIndex)-Number(y.style.zIndex))[0]
+ state.layerOrder[next.id]=++z;layout();save()
+}
+function renderTasks(){
+ const row=$("#tasks div");row.replaceChildren()
+ state.todos.forEach((s,i)=>{const b=make(row,"○  "+s,()=>{state.todos.splice(i,1);save();renderTasks()});b.title="Complete reminder"})
+}
+async function requestJSON(url){
+ const r=await fetch(url,{signal:AbortSignal.timeout(9000),credentials:"omit",referrerPolicy:"no-referrer"})
+ if(!r.ok)throw Error("Unavailable")
+ return r.json()
+}
+async function forecast(){
+ const loc=state.location;if(!loc)return
+ nextWeather=Date.now()+1800000
+ $("#weather strong").textContent="…"
+ try{
+ const d=await requestJSON("https://api.open-meteo.com/v1/forecast?"+new URLSearchParams({latitude:loc.lat,longitude:loc.lon,current:"temperature_2m",daily:"temperature_2m_max,temperature_2m_min,sunrise,sunset",timezone:"auto",forecast_days:2}))
+ if(loc!==state.location)return
+ const daily=d.daily
+ $("#weather strong").textContent=Math.round(d.current.temperature_2m)+"°C"
+ $("#weather span").textContent=loc.name+" · Tomorrow "+Math.round(daily.temperature_2m_min[1])+"° / "+Math.round(daily.temperature_2m_max[1])+"°\n↑ "+daily.sunrise[0].slice(-5)+"   ↓ "+daily.sunset[0].slice(-5)+" · Open-Meteo"
+ }catch{if(loc===state.location){$("#weather strong").textContent="Offline";$("#weather span").textContent="Open-Meteo unavailable"}}
+}
+function initExtras(){
+ renderTasks()
+ $("#tasks form").onsubmit=e=>{
+ e.preventDefault();const input=$("#tasks input")
+ if(input.value.trim()&&state.todos.length<60){state.todos.push(input.value.trim());input.value="";renderTasks();save()}
+ }
+ $("#weatherCity").onclick=()=>{$("dialog").showModal();page(2);$("details").open=true;$("#cities input").focus()}
+ $("#cities").onsubmit=async e=>{
+ e.preventDefault();const row=$("#results");row.textContent="Searching…"
+ try{
+ const r=await requestJSON("https://geocoding-api.open-meteo.com/v1/search?count=4&name="+encodeURIComponent($("#cities input").value.trim()))
+ row.textContent=r.results?.length?"":"No matching cities"
+ for(const city of r.results||[])make(row,[city.name,city.admin1,city.country].filter(Boolean).join(", "),()=>{
+ state.location={name:city.name,lat:city.latitude,lon:city.longitude}
+ state.hidden=state.hidden.filter(x=>x!=="weather");nextWeather=0;refresh();save();$("dialog").close()
+ })
+ }catch{row.textContent="Search unavailable"}
+ }
+ $("#forget").onclick=()=>{delete state.location;$("#weather strong").textContent="Set city";$("#weather span").textContent="Open-Meteo";$("#results").replaceChildren();$("#cities").reset();save()}
+ widgets.forEach(el=>el.addEventListener("dblclick",e=>{if(!e.target.closest("button,input,textarea"))cycle(el)}))
+}
+async function refreshWindows(){
+ if(!window.listApps)return
+ const items=state.running?(await window.listApps()).slice(0,Math.max(1,Math.min(6,Math.floor(innerWidth/60)-9))):[]
+ const key=JSON.stringify(items);if(key===appKey)return
+ appKey=key;all("nav .running").forEach(el=>el.remove())
+ for(const item of items){
+ const b=make(nav,item.Title.trim().slice(0,1).toUpperCase(),async()=>{if(!await window.focusApp(item.ID))toast("Window unavailable")})
+ b.className="running";b.title=item.Title;b.setAttribute("aria-label",item.Title.slice(0,30))
+ }
+ animateClip()
 }
 boot()

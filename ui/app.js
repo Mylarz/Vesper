@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s),
 const native = typeof window.desktopAction === "function";
 const names = ["Borealis", "Afterglow", "Glacier"];
 const state = {
- sizes:{},opacity:{},layerOrder:{},pins:[],order:[],effect:0,glass:26,blur:22,accent:"#9df5dc",bar:"Classic",faceStyle:"Face",finish:"Obsidian",snap:false,locked:false,minutes:25,hideDock:false,dots:false,magnify:28,fps:30,resolution:1280,game:true,batterySaver:true,reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,loopback:false,gain:100,speed:100,bloom:55,
+ todos:[],running:false,sizes:{},opacity:{},layerOrder:{},pins:[],order:[],effect:0,glass:26,blur:22,accent:"#9df5dc",bar:"Classic",faceStyle:"Face",finish:"Obsidian",snap:false,locked:false,minutes:25,hideDock:false,dots:false,magnify:28,fps:30,resolution:1280,game:true,batterySaver:true,reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,loopback:false,gain:100,speed:100,bloom:55,
 
   night: false,
   profiles: {},
@@ -91,7 +91,7 @@ function save() {
 }
 const widgets = all("section");
 const extras=widgets.slice(5).map(el=>el.id)
-const labels=["Calendar","Landscape","Music","Clock","Signal","Digital","World clock","Focus","Notes","Countdown","Memory","Storage","Battery","CPU","Moon","Photo","Vinyl","Snow globe"]
+const labels=["Calendar","Landscape","Music","Clock","Signal","Digital","World clock","Focus","Notes","Countdown","Memory","Storage","Battery","CPU","Moon","Photo","Vinyl","Snow globe","Weather","Reminders","Cassette"]
 
 function move(el, x, y) {
   const parent = el.parentElement;
@@ -188,7 +188,7 @@ function layout() {
 let z = 1;
 for (const el of widgets) {
   el.onpointerdown = (e) => {
-    if (state.locked||e.target.closest("button,input,textarea") || e.button !== 0) return;
+    if (state.locked||e.target.closest("button,input,textarea,form,#tasks div") || e.button !== 0) return;
     remember();const scale=Number(el.style.zoom)||1; const x = e.clientX/scale - el.offsetLeft,
       y = e.clientY/scale - el.offsetTop;
     el.setPointerCapture(e.pointerId);
@@ -238,7 +238,7 @@ function refresh() {
   $("[data-act=motion]").textContent = state.paused
     ? "Resume wallpaper"
     : "Pause wallpaper";
-  if(mode!=="island"){paint();companion()}
+  if(mode!=="island"){paint();companion();updateTools()}
 }
 const audio = $("audio"),
   seek = $("#music input");
@@ -474,7 +474,7 @@ function signal() {
         blush ? "#ff5368" : eye || mouth ? "#fff" : "#ffffff21",
       );
     }
-  if (analyser) analyser.getByteFrequencyData(data);
+  if (analyser&&!audio.paused) analyser.getByteFrequencyData(data);
   energy = 0;
   const wave = $("#wave").getContext("2d");
   wave.clearRect(0, 0, 600, 180);
@@ -686,7 +686,7 @@ function frame(now) {
     last = now;
     signal();companion();if (!state.paused) draw();
   }
-  if(mode!=="island")requestAnimationFrame(frame);
+  if(mode!=="island"){if(blocked||document.hidden||state.paused&&audio.paused)setTimeout(()=>requestAnimationFrame(frame),200);else requestAnimationFrame(frame)}
 }
 async function boot() {
   try {
@@ -711,7 +711,7 @@ async function boot() {
   if(mode!=="island")requestAnimationFrame(frame);
   window.onresize = () => {
     layout();
-    paint();
+    if(mode!=="island")paint();
   };
 }
 

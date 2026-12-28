@@ -67,3 +67,19 @@ nav button:hover{transform:translateY(-13px) scale(var(--mag))}
 [data-mode=island] #player .controls{margin-top:4px}
 .reduce *{transition:none!important;animation:none!important}
 @media(max-width:520px){#scenes{grid-template-columns:repeat(3,1fr)}dialog{padding:14px}}
+#tasks,#weather,#tape{width:calc(1.7 * var(--size))}
+#tasks div{overflow:auto;flex:1}
+#tasks button{display:block;text-align:left;overflow-wrap:anywhere}
+#tasks form input,#cities input{padding:5px;border:0;border-radius:6px;max-width:100%;user-select:text}
+#weather span{white-space:pre-line;font-size:11px}
+#weather button{position:absolute;right:9px;top:7px;font-size:10px}
+#weather strong{font-size:23px}
+details{margin-top:14px}
+summary{cursor:pointer}
+#tape button{background:linear-gradient(160deg,#111524,#323241);display:flex;justify-content:space-around;flex:1;align-items:center;margin:6px 0}
+#tape span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tape i{aspect-ratio:1;width:24%;height:auto;box-shadow:0 0 0 3px #ffffff38;background:radial-gradient(circle,#080910 15%,transparent 16% 58%,#070915 59%),repeating-conic-gradient(#101528 0deg 30deg,#deeaff 30deg 60deg)}
+#tape.playing i{animation:spin 4s linear infinite}
+nav .running{background:#374162;font-size:18px;font-weight:600}
+nav .running:after{content:"";position:absolute;bottom:2px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+@media(max-width:650px){nav .running{display:none}}
