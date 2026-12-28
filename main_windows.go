@@ -96,6 +96,9 @@ func main() {
 	} else if mode == "island" {
 		bind("sizeIsland", func(open bool, zoom, x float64) { islandSize(hwnd, mon, open, zoom, x) })
 	}
+	if mode != "wallpaper" {
+		bind("systemVolume", volume)
+	}
 	bind("mediaInfo", func() *metadata { return track.Load() })
 	bind("seekSession", func(value float64) {
 		select {

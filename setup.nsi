@@ -26,6 +26,7 @@ FunctionEnd
 Section
  SetOutPath "$INSTDIR"
  File "Vesper.exe"
+ File "Notices.txt"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  CreateShortcut "$SMPROGRAMS\Vesper.lnk" "$INSTDIR\Vesper.exe"
  CreateShortcut "$SMPROGRAMS\Vesper Safe Mode.lnk" "$INSTDIR\Vesper.exe" "--safe"
@@ -45,6 +46,7 @@ Section "Uninstall"
  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Vesper"
  StrCmp $0 '"$INSTDIR\Vesper.exe"' 0 +2
  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Vesper"
+ Delete "$INSTDIR\Notices.txt"
  Delete "$INSTDIR\Uninstall.exe"
  RMDir "$INSTDIR"
  MessageBox MB_YESNO|MB_DEFBUTTON2 "Remove saved Vesper layouts, notes and WebView2 profile as well?" IDNO done

@@ -281,3 +281,33 @@ func mediaThread() {
 		session.Release()
 	}
 }
+
+// Query on the WebView STA. Endpoint access is independent of audio capture.
+func volume() int {
+	var devices *wca.IMMDeviceEnumerator
+	if wca.CoCreateInstance(wca.CLSID_MMDeviceEnumerator, 0, 1, wca.IID_IMMDeviceEnumerator, &devices) != nil {
+		return -1
+	}
+	defer devices.Release()
+	var device *wca.IMMDevice
+	if devices.GetDefaultAudioEndpoint(wca.ERender, wca.EMultimedia, &device) != nil {
+		return -1
+	}
+	defer device.Release()
+	var ep *wca.IAudioEndpointVolume
+	hr, _, _ := syscall.SyscallN(device.VTable().Activate, uintptr(unsafe.Pointer(device)), uintptr(unsafe.Pointer(wca.IID_IAudioEndpointVolume)), 1, 0, uintptr(unsafe.Pointer(&ep)))
+	if hr != 0 || ep == nil {
+		return -1
+	}
+	defer ep.Release()
+	var x float32
+	if ep.GetMasterVolumeLevelScalar(&x) != nil {
+		return -1
+	}
+	var mute int32
+	syscall.SyscallN(ep.VTable().GetMute, uintptr(unsafe.Pointer(ep)), uintptr(unsafe.Pointer(&mute)))
+	if mute != 0 {
+		return 0
+	}
+	return int(x*100 + .5)
+}

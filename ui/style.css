@@ -504,4 +504,6 @@ body.night {
     padding: 1px;
   }
 }
-[hidden]{display:none!important}
+[hidden] {
+  display: none !important;
+}
