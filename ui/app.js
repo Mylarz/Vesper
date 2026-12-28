@@ -4,6 +4,8 @@ const $ = (s) => document.querySelector(s),
 const native = typeof window.desktopAction === "function";
 const names = ["Borealis", "Afterglow", "Glacier"];
 const state = {
+ sizes:{},opacity:{},layerOrder:{},pins:[],order:[],effect:0,glass:26,blur:22,accent:"#9df5dc",bar:"Classic",faceStyle:"Face",finish:"Obsidian",snap:false,locked:false,minutes:25,hideDock:false,dots:false,magnify:28,fps:30,resolution:1280,game:true,batterySaver:true,reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,loopback:false,gain:100,speed:100,bloom:55,
+
   night: false,
   profiles: {},
   zoom: 1,
@@ -11,7 +13,7 @@ const state = {
   wall: 0,
   paused: matchMedia("(prefers-reduced-motion: reduce)").matches,
   positions: {},
-  hidden: [],
+  hidden: all("section").slice(5).map(el=>el.id),
   mood: 0,
 };
 const paths = {
@@ -80,7 +82,7 @@ function toast(s) {
   timer = setTimeout(() => (el.hidden = true), 2600);
 }
 function save() {
-  const json = JSON.stringify(state);
+  if(mode!=="editor")return;const json = JSON.stringify(state);
   if (native) window.writeLayout(json).catch(() => toast("Layout save failed"));
   else
     try {
@@ -88,14 +90,18 @@ function save() {
     } catch {}
 }
 const widgets = all("section");
+const extras=widgets.slice(5).map(el=>el.id)
+const labels=["Calendar","Landscape","Music","Clock","Signal","Digital","World clock","Focus","Notes","Countdown","Memory","Storage","Battery","CPU","Moon","Photo","Vinyl","Snow globe"]
+
 function move(el, x, y) {
   const parent = el.parentElement;
   el.style.left =
-    Math.max(0, Math.min(x, parent.clientWidth - el.offsetWidth)) + "px";
+    Math.max(0, Math.min(x, parent.clientWidth/Number(el.style.zoom||1) - el.offsetWidth)) + "px";
   el.style.top =
-    Math.max(0, Math.min(y, parent.clientHeight - el.offsetHeight)) + "px";
+    Math.max(0, Math.min(y, parent.clientHeight/Number(el.style.zoom||1) - el.offsetHeight)) + "px";
 }
 function placeIsland() {
+ if(mode==="island"){window.sizeIsland($("aside").classList.contains("open"),state.zoom,state.anchor);return}
   const el = $("aside");
   el.style.setProperty("--zoom", state.zoom);
   const edge = Math.min(
@@ -134,14 +140,14 @@ bar.onwheel = (e) => {
 };
 function switchProfile(night) {
   if (state.night === night) return;
-  const { positions, hidden, wall, zoom, anchor } = state;
-  state.profiles[state.night] = { positions, hidden, wall, zoom, anchor };
+  const { positions, hidden, wall, zoom, anchor, sizes,opacity,layerOrder,effect,glass,blur,accent,finish } = state;
+  state.profiles[state.night] = { positions, hidden, wall, zoom, anchor, sizes,opacity,layerOrder,effect,glass,blur,accent,finish };
   state.night = night;
   Object.assign(
     state,
     state.profiles[night] || {
       positions: {},
-      hidden: night ? ["land", "signal"] : [],
+      hidden:night?["land","signal",...extras]:[...extras],sizes:{},opacity:{},layerOrder:{},effect:0,
       wall: 0,
       zoom: 1,
       anchor: 0.5,
@@ -149,6 +155,7 @@ function switchProfile(night) {
   );
 }
 function layout() {
+ applyPrefs();
   placeIsland();
   document.body.classList.toggle("night", state.night);
   $("#palette").hidden = $("#walls").hidden = state.night;
@@ -162,15 +169,18 @@ function layout() {
   main.style.insetInline = margin + "px";
   main.style.width = "auto";
   for (const el of widgets) {
-    el.hidden = state.hidden.includes(el.id);
+    el.hidden = state.hidden.includes(el.id)||(!native&&["cpu","system","storage","battery"].includes(el.id));
+ el.style.zoom=state.sizes[el.id]||1
+ el.style.setProperty("--alpha", (state.opacity[el.id]??state.glass)/100)
+ el.style.zIndex=state.layerOrder[el.id]||1
     if (el.hidden) continue;
     el.style.left = el.style.top = "";
     const pos = state.positions[el.id];
     if (pos)
       move(
         el,
-        pos[0] * (main.clientWidth - el.offsetWidth),
-        pos[1] * (main.clientHeight - el.offsetHeight),
+        pos[0] * (main.clientWidth/Number(el.style.zoom||1) - el.offsetWidth),
+        pos[1] * (main.clientHeight/Number(el.style.zoom||1) - el.offsetHeight),
       );
     else move(el, el.offsetLeft, el.offsetTop);
   }
@@ -178,17 +188,17 @@ function layout() {
 let z = 1;
 for (const el of widgets) {
   el.onpointerdown = (e) => {
-    if (e.target.closest("button,input") || e.button !== 0) return;
-    const x = e.clientX - el.offsetLeft,
-      y = e.clientY - el.offsetTop;
+    if (state.locked||e.target.closest("button,input,textarea") || e.button !== 0) return;
+    remember();const scale=Number(el.style.zoom)||1; const x = e.clientX/scale - el.offsetLeft,
+      y = e.clientY/scale - el.offsetTop;
     el.setPointerCapture(e.pointerId);
-    el.style.zIndex = ++z;
-    el.onpointermove = (p) => move(el, p.clientX - x, p.clientY - y);
+    el.style.zIndex = state.layerOrder[el.id]=++z;
+    el.onpointermove = (p) => move(el, snap(p.clientX/scale - x), snap(p.clientY/scale - y));
     el.onlostpointercapture = () => {
       el.onpointermove = null;
       state.positions[el.id] = [
-        el.offsetLeft / Math.max(1, $("main").clientWidth - el.offsetWidth),
-        el.offsetTop / Math.max(1, $("main").clientHeight - el.offsetHeight),
+        el.offsetLeft / Math.max(1, $("main").clientWidth/Number(el.style.zoom||1) - el.offsetWidth),
+        el.offsetTop / Math.max(1, $("main").clientHeight/Number(el.style.zoom||1) - el.offsetHeight),
       ];
       save();
     };
@@ -204,17 +214,17 @@ function refresh() {
     const row = $("#" + id);
     row.replaceChildren();
     items.forEach((s, i) => {
-      const b = document.createElement("button");
+      if(!native&&["cpu","system","battery","storage"].includes(s))return;const b = document.createElement("button");
       b.textContent =
         id === "walls"
           ? s
-          : ["Calendar", "Landscape", "Music", "Clock", "Signal"][i];
+          : labels[i];
       b.classList.toggle(
         "active",
         id === "walls" ? i === state.wall : !state.hidden.includes(s),
       );
       b.onclick = () => {
-        if (id === "walls") state.wall = i;
+        remember();if (id === "walls") {state.wall = i;state.effect=0;}
         else
           state.hidden = state.hidden.includes(s)
             ? state.hidden.filter((x) => x !== s)
@@ -228,10 +238,10 @@ function refresh() {
   $("[data-act=motion]").textContent = state.paused
     ? "Resume wallpaper"
     : "Pause wallpaper";
-  paint();
+  if(mode!=="island"){paint();companion()}
 }
 const audio = $("audio"),
-  seek = $("input[type=range]");
+  seek = $("#music input");
 let list = [],
   index = 0,
   ctx,
@@ -253,7 +263,7 @@ async function start(i) {
   index = (i + list.length) % list.length;
   if (url) URL.revokeObjectURL(url);
   url = URL.createObjectURL(list[index]);
-  audio.src = url;
+  artwork("");audio.src=url;
   all(".track b").forEach(
     (e) => (e.textContent = list[index].name.replace(/\.[^.]+$/, "")),
   );
@@ -278,7 +288,7 @@ $("#picker").onchange = (e) => {
 audio.ontimeupdate = () =>
   (seek.value = (1000 * audio.currentTime) / audio.duration || 0);
 seek.oninput = () => {
-  if (isFinite(audio.duration))
+  if (!list.length&&window.seekSession)return window.seekSession(+seek.value/1000);if (isFinite(audio.duration))
     audio.currentTime = (audio.duration * seek.value) / 1000;
 };
 audio.onended = () => {
@@ -305,7 +315,7 @@ document.onclick = async (e) => {
   if (!e.target.closest("aside") && k !== "island") island(false);
   if (!k) return;
   switch (k) {
-    case "settings":
+    case "settings":if(mode!=="editor")return;
       $("dialog").showModal();
       break;
     case "close":
@@ -318,13 +328,13 @@ document.onclick = async (e) => {
     case "standard":
       switchProfile(k === "night");
       break;
-    case "reset":
+    case "reset":remember();
       state.zoom = 1;
       state.anchor = 0.5;
       state.positions = {};
-      state.hidden = state.night ? ["land", "signal"] : [];
+      state.sizes={};state.opacity={};state.layerOrder={};state.hidden = state.night ? ["land", "signal",...extras] : [...extras];
       break;
-    case "wall":
+    case "wall":state.effect=0;
       if (state.night) {
         switchProfile(false);
         break;
@@ -336,7 +346,7 @@ document.onclick = async (e) => {
       break;
     case "island":
       return island(!$("aside").classList.contains("open"));
-    case "pick":
+    case "pick":if(mode!=="editor")return;
       return $("#picker").click();
     case "play":
     case "prev":
@@ -440,11 +450,11 @@ function signal() {
     m = $(".meter canvas").getContext("2d");
   c.clearRect(0, 0, 240, 240);
   m.clearRect(0, 0, 300, 108);
-  const blink = !state.paused && t % 4 < 0.13;
+  const blink = Date.now()-lastPointer>45000||(!state.paused && t % 4 < 0.13);
   for (let y = -10; y <= 10; y++)
     for (let x = -10; x <= 10; x++) {
       if (x * x + y * y > 112) continue;
-      const dx = Math.abs(x) - 4;
+      const dx = Math.abs(x-gaze) - 4;
       const eye = blink
         ? y === -2 && Math.abs(dx) < 3
         : state.mood === 1
@@ -476,21 +486,21 @@ function signal() {
     grad.addColorStop(1, "#93aaff00");
     wave.fillStyle = grad;
     for (let k = 0; k < 52; k++) {
-      const amp = audio.paused
+      const amp = audio.paused&&!bands
         ? 0.1 +
           0.72 *
             sin(k * 0.06) ** 2 *
             (0.68 + 0.21 * cos(t + k * 0.35) + 0.1 * sin(k * 13 + t))
-        : data[k] / 255;
+        : level(k);
       wave.beginPath();
       wave.roundRect(2 + k * 11.5, 124 - amp * 120, 7, 10 + amp * 167, 4);
       wave.fill();
     }
   }
   for (let i = 0; i < 37; i++) {
-    const v = audio.paused
+    const v = audio.paused&&!bands
       ? 0.08 + 0.53 * Math.pow(sin(i * 0.26 + t) * cos(i * 0.1 - t * 0.7), 2)
-      : data[i * 2] / 255;
+      : level(i*2);
     energy += v / 37;
     const h = 4 + 90 * v;
     m.fillStyle = i < 22 ? "#aaffef" : "#ddd8ff";
@@ -504,7 +514,7 @@ const sky = $("#sky"),
 const reflection = document.createElement("canvas");
 let W, H;
 function paint() {
-  W = Math.min(1920, innerWidth);
+  W = Math.min(state.resolution, innerWidth);
   H = Math.round((innerHeight * W) / innerWidth);
   for (const el of [sky, base, ridge, reflection]) {
     el.width = W;
@@ -565,7 +575,7 @@ function paint() {
   signal();
   draw();
 }
-function draw() {
+function draw() {if(state.effect&&renderScene())return;
   if (state.night) {
     const c = sky.getContext("2d");
     c.save();
@@ -668,16 +678,15 @@ function draw() {
 let last = 0;
 function frame(now) {
   if (
-    !document.hidden &&
-    now - last >= 40 &&
+    mode!=="island"&&!document.hidden&&!blocked &&
+    now - last >= 1000/limit()-0.7 &&
     (!state.paused || !audio.paused)
   ) {
-    if (!state.paused) t += Math.min(0.1, (now - last) / 1000);
+    if (!state.paused) t += Math.min(0.1, (now - last) / 1000)*state.speed/100;
     last = now;
-    signal();
-    if (!state.paused) draw();
+    signal();companion();if (!state.paused) draw();
   }
-  requestAnimationFrame(frame);
+  if(mode!=="island")requestAnimationFrame(frame);
 }
 async function boot() {
   try {
@@ -690,19 +699,19 @@ async function boot() {
       Array.isArray(saved.hidden) &&
       saved.positions
     )
-      Object.assign(state, saved);
+      {Object.assign(state,saved);if(!saved.sizes)state.hidden.push(...extras)}
   } catch {}
   if (!native) {
     all(".track span").forEach((e) => (e.textContent = "Open local audio"));
     all(".track b").forEach((e) => (e.textContent = "Music"));
   }
-  clock();
+  initStudio();clock();
   setInterval(clock, 1000);
   refresh();
-  requestAnimationFrame(frame);
+  if(mode!=="island")requestAnimationFrame(frame);
   window.onresize = () => {
     layout();
     paint();
   };
 }
-boot();
+
