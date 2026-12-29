@@ -1,5 +1,4 @@
 # Vesper
-:3
 
 Private Windows 11 x64 desktop beta. Built with Go and WebView2. Requires the Microsoft Edge WebView2 Runtime. This is an unsigned development build.
 
@@ -19,19 +18,19 @@ Workspace offers automatic Midnight from 20:00 until 07:00 local time. Under Per
 
 ## Start
 
-Use the per-user installer or run Vesper.exe directly. Exit any existing instance first. F2 opens the control center. Use the Vesper menu at the top left or the dock sliders as alternatives.
+Exit any previous instance from the tray. Extract the portable ZIP and run Vesper.exe. By default, Vesper places its dock and widgets on your current desktop behind ordinary windows. The gaps leave your files accessible. Vesper runs as a background app and keeps Explorer in place.
 
-1. In Workspace select Aurora or Midnight, then select your display.
-2. Open Scenes and choose a live scene. Enable Windows output analysis to drive it with playback on the default audio device. This is optional and stores no audio. Use Resume wallpaper in Performance if motion is paused.
-3. In Workspace start the wallpaper behind desktop icons. Start the floating island for a separate topmost media window. Both are experimental. A failed wallpaper attachment exits the helper without changing the saved Windows wallpaper.
-4. F3 switches between the editor and a clipped desktop widget window. The gaps leave the desktop accessible. The widgets show Vesper's own background. Use the tray icon to restore the editor, hide it, stop helpers or quit. Closing the editor exits both helpers.
+1. Click the dock sliders or press F2 while Vesper has focus. Select your display under Workspace.
+2. To animate the wallpaper, open Scenes, pick a scene and choose Apply scene to desktop. The experimental wallpaper helper attaches behind desktop icons for this session. Exit Vesper to stop it.
+3. Under Performance, use Enable animations to override reduced motion if needed.
+4. Click the tray icon to open the editor. F3 switches views while Vesper has focus. To start in the editor, use --editor or select Open editor on launch under Workspace.
 5. The music note opens local tracks. The system player option returns to Windows media controls. Windows app metadata, artwork and seeking depend on the active media session. The standalone island controls the Windows session.
 
 ## Windows taskbar and Wallpaper Engine
 
 The Windows taskbar and Start menu stay available. The grid icon in Vesper opens the Windows Applications folder. Use F2, Dock & island, Pin app for a local executable on a fixed drive. A pin opens its app or focuses its matching window. Multiple matching windows open a list. Matching uses the executable path, so launchers that start another process sometimes reopen. For Store apps without a selectable EXE, use Start or All Windows apps.
 
-For a personal Windows wallpaper or Wallpaper Engine, choose the wallpaper in its own app first. In Vesper, open F2, Workspace, Use Windows or Wallpaper Engine. This stops Vesper's wallpaper helper for the session, pauses the editor background and clips the editor to the widgets and dock. The desktop shows through the gaps. Widget interiors use a dark backing. The control center temporarily covers the work area when open. Return with F3 while Vesper has focus or click its tray icon. Choose this mode again after restarting.
+Keep Windows or Wallpaper Engine running as usual. If you applied a Vesper scene, open Workspace and choose Use Windows or Wallpaper Engine to stop the wallpaper helper and return to your desktop.
 
 Optional playlist controls require pinning the genuine wallpaper32.exe or wallpaper64.exe from your Wallpaper Engine installation. Run Wallpaper Engine, select a playlist, then open Workspace, Wallpaper Engine controls. Pause, Resume and Next wallpaper send commands for all displays. The status reports dispatch only. Use Wallpaper Engine itself to browse or select a specific wallpaper. Vesper does not edit Wallpaper Engine settings. See https://help.wallpaperengine.io/en/functionality/cli.html for command details.
 
@@ -89,7 +88,7 @@ $env:VESPER_TEST_HTML = New-Item -ItemType Directory -Force (Join-Path $env:TEMP
 go test -count=1 ./...
 go vet ./...
 python preview.py
-foreach ($suite in 'smoke','bridge','widgets','dock','visuals','safety','atmosphere','motion','gallery','release') {
+foreach ($suite in 'smoke','bridge','widgets','dock','visuals','safety','atmosphere','motion','gallery','desktop','release') {
     node "$suite.cjs"
     if ($LASTEXITCODE) { throw "$suite failed" }
 }

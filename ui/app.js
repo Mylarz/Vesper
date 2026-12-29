@@ -4,6 +4,7 @@ const $ = (s) => document.querySelector(s),
 const native = typeof window.desktopAction === "function";
 const names = ["Borealis", "Afterglow", "Glacier"];
 const state = {
+  editorFirst:false, desktopDisplay:-1, iconSpace:true,
   islandAlerts:true,restAfter:0,schedule:false,
   tempo:"Balanced", fadeScenes:true, clock12:false,
   atmosphere: "Off",
@@ -306,6 +307,7 @@ function layout() {
   const main = $("main"),
     margin = Math.min(42, innerWidth * 0.03);
   main.style.insetInline = margin + "px";
+  if(transparent && state.iconSpace && innerWidth>=940)main.style.left=(margin+90)+"px";
   main.style.width = "auto";
   for (const el of widgets) {
     el.hidden =
@@ -515,6 +517,7 @@ document.onclick = async (e) => {
       state.hidden = state.night ? ["land", "signal", ...extras] : [...extras];
       break;
     case "wall":
+      if(transparent){$("dialog").showModal();page(1);return}
       state.effect = 0;
       if (state.night) {
         switchProfile(false);
@@ -699,17 +702,25 @@ const sky = $("#sky"),
   base = document.createElement("canvas"),
   ridge = document.createElement("canvas");
 const reflection = document.createElement("canvas");
-let W, H;
+const curtains = [document.createElement("canvas"),document.createElement("canvas")];
+let W, H, landscapeKey="",curtainKey="";
 function paint() {
   sceneTransition();
-  W = Math.min(state.resolution, innerWidth);
-  H = Math.round((innerHeight * W) / innerWidth);
-  for (const el of [sky, base, ridge, reflection]) {
-    el.width = W;
-    el.height = H;
+  W = Math.max(1,Math.min(state.resolution,innerWidth));
+  H = Math.max(1,Math.round((innerHeight * W) / Math.max(1,innerWidth)));
+  if(sky.width!==W||sky.height!==H){sky.width=W;sky.height=H}
+  const key=[W,H,state.wall].join("/");
+  if(key!==landscapeKey){
+    landscapeKey=key;
+    buildLandscape();
   }
-  const c = base.getContext("2d", { willReadFrequently: true }),
-    r = ridge.getContext("2d", { willReadFrequently: true });
+  signal();
+  if(!externalDesktop())draw();
+}
+function buildLandscape(){
+  for (const el of [base,ridge]) {el.width=W;el.height=H}
+  reflection.width=W;reflection.height=Math.ceil(H*.48);
+  const c=base.getContext("2d"),r=ridge.getContext("2d");
   let seed = 501;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const bg = c.createLinearGradient(0, 0, 0, H * 0.76);
@@ -760,8 +771,6 @@ function paint() {
   s.drawImage(base, W * 0.31, 0, W * 0.38, H * 0.73, 0, 0, 320, 320);
   disk(s, 203, 127, 45, "#ffefe3");
   s.drawImage(ridge, 0, H * 0.31, W, H * 0.52, 0, 0, 320, 320);
-  signal();
-  draw();
 }
 function drawBackground() {
   if (state.effect && renderScene()) return;
@@ -795,11 +804,44 @@ function drawBackground() {
     return;
   }
 
-  const c = sky.getContext("2d", { willReadFrequently: true }),
-    water = Math.floor(H * 0.775);
-  c.drawImage(base, 0, 0);
-  c.globalCompositeOperation = "lighter";
+  const c=sky.getContext("2d"),water=Math.max(1,Math.floor(H*.775));
+  const pad=Math.ceil(W*.125);
+  if(curtainKey!==landscapeKey){
+    curtainKey=landscapeKey;
+    bakeCurtains(pad,water);
+  }
+  c.drawImage(base,0,0);
+  c.globalCompositeOperation="lighter";
+  for(let j=0;j<2;j++){
+    const dx=pad*(1+.87*sin(.22*t+j*3));
+    const dy=H*(.024*sin(.55*t+2*j)+.045*(energy-.2));
+    c.globalAlpha=.89+.11*cos(.6*t+2*j);
+    c.drawImage(curtains[j],dx,0,W,water,0,dy,W,water);
+  }
+  c.globalAlpha=1;
+  c.globalCompositeOperation="source-over";
+  c.drawImage(ridge,0,0);
+  // Only copy the part of the landscape reflected in the water.
+  const top=Math.max(0,water-reflection.height);
+  reflection.getContext("2d").drawImage(sky,0,-top);
+  const strip=Math.max(2,Math.round(H/190));
+  for(let y=water;y<H;y+=strip){
+    const p=(y-water)/(H-water),dx=sin(y*576.3+t*1.2)*(2+22*p);
+    c.drawImage(reflection,0,Math.max(0,water-top-strip-5-(y-water)*1.95),W,strip,dx-26,y,W+52,strip);
+  }
+  const shade = c.createLinearGradient(0, water, 0, H);
+  shade.addColorStop(0, "#06091942");
+  shade.addColorStop(1, "#020617da");
+  c.fillStyle = shade;
+  c.fillRect(0, water, W, H - water);
+}
+// Pre-render the light curtains once per size and palette.
+function bakeCurtains(pad,water){
   for (let j = 0; j < 2; j++) {
+    const sheet=curtains[j];
+    sheet.width=W+2*pad;
+    sheet.height=water;
+    const c=sheet.getContext("2d");
     const g = c.createLinearGradient(0, -H * 0.48, 0, H * 0.045);
     const rgb = [
       ["54,255,183", "122,86,255"],
@@ -816,7 +858,7 @@ function drawBackground() {
     ])
       g.addColorStop(a, "rgba(" + rgb + "," + b + ")");
     c.fillStyle = g;
-    for (let x = 0; x < W; x += 2) {
+    for (let x = -pad; x < W+pad; x += 2) {
       const f = x / W;
       const y =
         H *
@@ -825,8 +867,8 @@ function drawBackground() {
           0.113 * sin(f * 7.8 + t * 0.18 + j * 0.82) +
           0.046 * sin(f * 14 - t * 0.27) +
           0.013 * sin(f * 24 + t * 0.3) +
-          0.044 * energy);
-      c.setTransform(1, 0, 0.24 * cos(t * 0.13 + f * 4), 1, x, y);
+          0.009);
+      c.setTransform(1, 0, 0.24 * cos(t * 0.13 + f * 4), 1, x+pad, y);
       c.globalAlpha =
         (0.73 +
           0.12 * sin(x * 0.32 + t) +
@@ -836,46 +878,20 @@ function drawBackground() {
       c.fillRect(0, -H * 0.48, 2.4, H * 0.525);
     }
   }
-  c.resetTransform();
-  c.globalAlpha = 1;
-  c.globalCompositeOperation = "source-over";
-  c.drawImage(ridge, 0, 0);
-  reflection
-    .getContext("2d", { willReadFrequently: true })
-    .drawImage(sky, 0, 0);
-  for (let y = water; y < H; y += 2) {
-    const p = (y - water) / (H - water),
-      dx = sin(y * 576.3 + t * 1.2) * (2 + 22 * p);
-    c.drawImage(
-      reflection,
-      0,
-      Math.max(0, water - 5 - (y - water) * 1.95),
-      W,
-      2,
-      dx - 26,
-      y,
-      W + 52,
-      2,
-    );
-  }
-  const shade = c.createLinearGradient(0, water, 0, H);
-  shade.addColorStop(0, "#06091942");
-  shade.addColorStop(1, "#020617da");
-  c.fillStyle = shade;
-  c.fillRect(0, water, W, H - water);
 }
-let last = 0;
+let last = 0,lastRenderTime=0;
 function frame(now) {
+  const hiddenWidgets=externalDesktop() && $("#signal").hidden && $("#snow").hidden && !state.night && audio.paused && !streaming;
+  const sleeping=blocked || resting || document.hidden || (state.paused && audio.paused);
+  const step = hiddenWidgets ? 125 : 1000 / limit();
   if (
     mode !== "island" &&
-    !document.hidden &&
-    !blocked && !resting &&
-    now - last >= 1000 / limit() - 0.7 &&
-    (!state.paused || !audio.paused)
+    !sleeping && now-last>=step-0.7
   ) {
     if (!state.paused)
-      t += (Math.min(0.1, (now - last) / 1000) * state.speed) / 100;
-    last = now;
+      t += (Math.min(0.15, (now - lastRenderTime) / 1000) * state.speed) / 100;
+    lastRenderTime=now;
+    last = now-last>2*step ? now : last+step;
     const startRender=performance.now();
     signal();
     companion();
@@ -883,7 +899,7 @@ function frame(now) {
     renderFrames++;renderTime+=performance.now()-startRender;
   }
   if (mode !== "island") {
-    if (blocked || resting || document.hidden || (state.paused && audio.paused))
+    if (sleeping)
       setTimeout(() => requestAnimationFrame(frame), 200);
     else requestAnimationFrame(frame);
   }
@@ -905,6 +921,14 @@ async function boot() {
     all(".track span").forEach((e) => (e.textContent = "Open local audio"));
     all(".track b").forEach((e) => (e.textContent = "Music"));
   }
+  if(native && mode==="editor" && window.startDesktop){
+    const display=await window.startDesktop(Number.isInteger(state.desktopDisplay)?state.desktopDisplay:-1,!!state.editorFirst);
+    if(display>=0){
+      state.desktopDisplay=display;
+      transparent=externalActive=true;
+      document.body.classList.add("externalDesktop");
+    }
+  }
   initStudio();
   await setupSafety();
   installAtmosphere();
@@ -912,6 +936,11 @@ async function boot() {
   clock();
   setInterval(clock, 1000);
   refresh();
+  if(transparent){
+   $("#overlay").textContent="Open editor";
+   flushClip();
+   setTimeout(()=>{if(transparent){layout();flushClip()}},220);
+  }
   if (mode !== "island") requestAnimationFrame(frame);
   window.onresize = () => {
     layout();

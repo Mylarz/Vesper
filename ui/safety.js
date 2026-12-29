@@ -18,6 +18,8 @@ function refreshRecoveryControls() {
     "#wallpaper",
     "#overlay",
     "#externalDesktop",
+    "#applyScene",
+    "#enableMotion",
     "#restore",
     "[data-pref=loopback]",
     "#sessionLoad",
@@ -70,6 +72,8 @@ async function setupSafety() {
     window.reloadEditor();
   };
   $("#display").addEventListener("change", () => {
+    state.desktopDisplay=Number($("#display").value);
+    save();
     const id = $("#display").value;
     $("#displayLoad").disabled = !state.displays?.[id];
   });

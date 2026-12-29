@@ -188,7 +188,7 @@ body {
     scale: 1;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
+@media screen {
   .eq.playing i {
     animation: eqMeter 0.72s ease-in-out infinite;
     animation-delay: calc(-0.29s * var(--i));

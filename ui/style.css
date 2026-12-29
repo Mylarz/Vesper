@@ -383,7 +383,7 @@ output {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  body.calm * {
     transition: none !important;
   }
 }

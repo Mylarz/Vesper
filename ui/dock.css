@@ -154,3 +154,12 @@ nav .dockExtra.minimized:after {width:10px;height:2px;border-radius:2px}
 nav .dockFolder .folderGrid {display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;width:100%;height:100%;gap:2px}
 nav .dockFolder .folderGrid .dockImage {font-size:10px;border-radius:4px;min-width:0;min-height:0}
 nav .dockFolder .folderGrid img {width:100%;height:100%;object-fit:contain}
+/* Only the union of the visible controls receives input on the desktop. */
+.externalDesktop :is(section,nav,header,dialog,aside,output){backdrop-filter:none}
+.externalDesktop header {background:#121621;position:absolute;top:8px;right:12px;width:auto;border-radius:16px;margin:0;padding:0 10px}
+.externalDesktop header button:first-child {display:none}
+.externalDesktop section {background-color:rgba(13,20,36,var(--alpha,.35))}
+.externalDesktop #edge {pointer-events:none}
+.externalDesktop.auto #edge {pointer-events:auto}
+.externalDesktop dialog::backdrop {background:transparent;backdrop-filter:none}
+#applyScene {width:100%;margin-top:8px;color:var(--accent)}

@@ -5,7 +5,7 @@ let lastScene = "",
 const pace = () =>
   state.tempo === "Quick" ? 0.64 : state.tempo === "Relaxed" ? 1.4 : 1;
 const quiet = () =>
-  resting || state.reduced || osQuiet.matches || eco || blocked || document.hidden;
+  resting || state.reduced || (osQuiet.matches && !state.motionOverride) || blocked || document.hidden;
 function motionPrefs() {
   document.body.style.setProperty("--pace", String(pace()));
   document.body.classList.toggle("calm", quiet());
@@ -21,8 +21,8 @@ function animateUI(node, keys, ms) {
   return anim;
 }
 function revealCard(node) {
-  if (!transparent)
-    animateUI(
+  if (transparent)animateClip();
+  animateUI(
       node,
       [
         { opacity: 0.35, translate: "0 9px", scale: ".96" },
@@ -51,7 +51,7 @@ function sceneTransition() {
   fading?.remove();
   if (
     !state.fadeScenes ||
-    quiet() ||
+    quiet() || eco ||
     transparent ||
     state.effect < 0 ||
     previous.startsWith("-1/") ||
@@ -115,6 +115,14 @@ function installMotion() {
   if (native && mode !== "wallpaper") setInterval(playback, 1000);
   if (mode !== "editor") return;
   installFinder();
+  $("#enableMotion").onclick=()=>{
+    state.motionOverride=true;
+    state.reduced=false;
+    state.paused=false;
+    applyPrefs();save();
+    pulseMessage($("#enableMotion"));
+    $("#motionHint").textContent="Animations on. Reduce transitions switches them off.";
+  };
   const cards = new MutationObserver((changes) => {
     for (const node of new Set(
       changes.filter((r) => r.oldValue !== null).map((r) => r.target),
@@ -165,7 +173,7 @@ function installMotion() {
     "click",
     (e) => {
       const button = e.target.closest("nav button");
-      if (button && !transparent)
+      if (button)
         animateUI(
           button,
           [

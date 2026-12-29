@@ -201,6 +201,7 @@ function initStudio() {
             : typeof state[key] === "number"
               ? Number(el.value)
               : el.value;
+        if(key==="reduced" && state.reduced){state.motionOverride=false;$("#motionHint").textContent="Transitions off."}
         if (key === "running") refreshWindows();
         if (key === "minutes") {
           state.minutes = Math.min(120, Math.max(1, state.minutes));
@@ -246,7 +247,7 @@ function initStudio() {
     gaze = Math.round(
       Math.max(-1, Math.min(1, (e.clientX - box.x - box.width / 2) / 170)),
     );
-    updateClip();
+    if(e.buttons)updateClip();
   });
   document.addEventListener("click", (e) => {
     if (["standard", "night"].includes(e.target.closest("button")?.dataset.act))
@@ -603,6 +604,7 @@ function initWindows() {
       sel.replaceChildren();
       for (let i = 0; i < s.Monitors; i++)
         sel.add(new Option("Display " + (i + 1), i));
+      if(state.desktopDisplay>=0 && state.desktopDisplay<s.Monitors)sel.value=String(state.desktopDisplay);
     }
     $("#login").checked = s.Startup;
     const active = await window.layerState();
@@ -627,10 +629,6 @@ function initWindows() {
     ["floating", "island"],
   ]) {
     $("#" + id).onclick = async () => {
-      if(key==="wallpaper" && externalDesktop()){
-        $("#feedback").textContent="Return to the editor before starting Vesper wallpaper.";
-        return;
-      }
       const active = await window.layerState(),
         enable = !active[key];
       const ok = await window.setLayer(
@@ -646,7 +644,7 @@ function initWindows() {
       setTimeout(async () => {
         const actual = await window.layerState();
         $("#feedback").textContent = actual[key]
-          ? key + " running. Minimize to view."
+          ? key + (transparent?" running on desktop.":" running. Press F3 to view.")
           : enable
             ? "Layer unavailable. See the Vesper log."
             : "Layer stopped.";
@@ -670,103 +668,110 @@ function initWindows() {
   };
   $("#dismiss").onclick = () => $("#switcher").close();
 }
-function updateClip() {
-  if (!transparent || clipFrame) return;
-  clipFrame = requestAnimationFrame(() => {
-    clipFrame = 0;
-    if (!transparent) return;
-    const boxes = all("dialog[open]").length
-      ? [[0, 0, innerWidth, innerHeight, 0]]
-      : [
-          ...widgets,
-          $("header"),
-          nav,
-          bar,
-          $("output"),
-          $("#edge"),
-          ...nav.children,
-        ]
-          .filter(
-            (el) => !el.hidden && getComputedStyle(el).visibility !== "hidden",
-          )
-          .map((el) => {
-            const r = el.getBoundingClientRect();
-            return [
-              r.left,
-              r.top,
-              r.right,
-              r.bottom,
-              2 * (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0),
-            ];
-          });
-    const pixels = boxes.map((box) =>
-      box.map((x) => Math.round(x * devicePixelRatio)),
-    );
-    const key = JSON.stringify(pixels);
-    if (key !== lastBoxes) {
-      lastBoxes = key;
-      const recover = async () => {
-        if (!transparent || key !== lastBoxes) return;
-        if (await window.overlayMode(false,0)) {
-          updateOverlay(false);
-          toast("Desktop clipping failed. Returned to editor.");
-        }
-      };
-      window.clipWidgets(pixels).then(ok=>{if(ok===false)recover()},recover);
-    }
-  });
+// At most one outstanding region update. Ignore changes to hidden gallery
+// content and avoid starting an animation loop per transitioning dock icon.
+let clipPending=false,clipDirty=false,clipUntil=0,clipPump=0;
+function updateClip(){
+ if(!transparent||clipFrame)return;
+ clipFrame=requestAnimationFrame(()=>{clipFrame=0;flushClip()});
 }
-function animateClip() {
-  if (!transparent) return;
-  const end = performance.now() + 520;
-  const step = () => {
-    updateClip();
-    if (performance.now() < end) requestAnimationFrame(step);
-  };
-  step();
+function flushClip(){
+ if(!transparent)return;
+ if(clipPending){clipDirty=true;return}
+ const modal=all("dialog[open]");
+ const nodes=[...widgets.filter(el=>!el.hidden),$("header"),nav,bar,$("output"),...modal];
+ if(state.hideDock)nodes.push($("#edge"));
+ if(nav.matches(":hover,:focus-within")||nav.classList.contains("lens"))nodes.push(...nav.children);
+ const pixels=[];
+ for(const el of nodes){
+  if(el.hidden)continue;
+  const r=el.getBoundingClientRect();
+  if(r.width<1||r.height<1||r.bottom<=0||r.top>=innerHeight||r.left>=innerWidth||r.right<=0)continue;
+  const css=getComputedStyle(el);
+  if(css.visibility==="hidden")continue;
+  pixels.push([r.left,r.top,r.right,r.bottom,2*(parseFloat(css.borderTopLeftRadius)||0)].map(n=>Math.round(n*devicePixelRatio)));
+ }
+ if(!pixels.length)return;
+ const key=JSON.stringify(pixels);
+ if(key===lastBoxes)return;
+ lastBoxes=key;clipPending=true;
+ async function recover(){
+   if(!transparent||key!==lastBoxes)return;
+   if(await window.overlayMode(false,0)){updateOverlay(false);toast("Desktop clipping failed. Returned to editor.")}
+ }
+ window.clipWidgets(pixels).then(ok=>ok===false?recover():null,recover).finally(()=>{
+   clipPending=false;
+   if(clipDirty){clipDirty=false;updateClip()}
+ });
+}
+function animateClip(){
+ if(!transparent)return;
+ clipUntil=performance.now()+(quiet()?0:550);
+ if(clipPump)return;
+ const step=()=>{
+   clipPump=0;
+   if(!transparent)return;
+   flushClip();
+   if(performance.now()<clipUntil)clipPump=requestAnimationFrame(step);
+ };
+ clipPump=requestAnimationFrame(step);
 }
 let externalActive=false;
 function externalDesktop(){return transparent && externalActive}
-function updateOverlay(on) {
-  if(!on) externalActive=false;
-  document.body.classList.toggle("externalDesktop",on && externalActive);
-  if(on && externalActive) movie.pause();
-  else if(!movie.hidden && !resting && !blocked && !state.paused)movie.play().catch(()=>{});
-  transparent = on;
-  $("#overlay").textContent = on ? "Return to editor" : "Show desktop widgets";
-  lastBoxes = "";
-  animateClip();
+function updateOverlay(on){
+  transparent=externalActive=!!on;
+  document.body.classList.toggle("externalDesktop",transparent);
+  if(on)movie.pause();
+  $("#overlay").textContent=on?"Open editor":"Show desktop";
+  lastBoxes="";
+  layout();
+  if(on){flushClip();animateClip()}else paint();
 }
-async function toggleOverlay() {
-  if (!window.overlayMode) return;
-  $("dialog").close();
-  if (await window.overlayMode(!transparent, Number($("#display").value)))
-    updateOverlay(!transparent);
+async function toggleOverlay(){
+ if(!window.overlayMode||recoverySession)return;
+ $("dialog").close();
+ const display=Number($("#display").value);
+ const enter=!transparent;
+ if(await window.overlayMode(enter,display)){
+   if(enter){state.desktopDisplay=display;save()}
+   updateOverlay(enter);
+ }else toast("Display unavailable. Choose a display in Workspace.");
 }
-$("#overlay").onclick = toggleOverlay;
-$("#externalDesktop").onclick=async()=>{
-  if(recoverySession || !window.overlayMode)return;
-  const button=$("#externalDesktop"), display=Number($("#display").value);
-  button.disabled=true;
-  try {
-    if(!await window.setLayer("wallpaper",display,false) || (await window.layerState()).wallpaper)
-      throw Error("Vesper wallpaper is still running.");
-    if(!await window.overlayMode(true,display))throw Error("Display unavailable. Select another display.");
-    externalActive=true;
-    $("dialog").close();
-    updateOverlay(true);
-    $("#feedback").textContent="Vesper wallpaper stopped. Your desktop supplies the background.";
-  }catch(error){$("#feedback").textContent=error.message}
-  finally{button.disabled=recoverySession}
-};
-if (mode === "editor" && native) {
-  document.addEventListener("transitionrun", animateClip);
-  window.addEventListener("resize", animateClip);
-  new MutationObserver(updateClip).observe(document.body, {
-    attributes: true,
-    subtree: true,
-    attributeFilter: ["hidden", "open", "class"],
-  });
+$("#overlay").onclick=toggleOverlay;
+async function desktopBackground(generated){
+ if(recoverySession||!window.overlayMode)return;
+ const display=Number($("#display").value),info=$("#feedback");
+ if(generated&&state.effect<0){toast("Select a generated scene first");return}
+ try{
+   state.desktopDisplay=display;
+   await window.writeLayout(JSON.stringify(state));
+   if(!await window.setLayer("wallpaper",display,generated))throw Error("Wallpaper layer unavailable");
+   if(!generated&&(await window.layerState()).wallpaper)throw Error("Vesper wallpaper is still running.");
+   if(!await window.overlayMode(true,display))throw Error("Select an available display.");
+   $("dialog").close();
+   updateOverlay(true);
+   info.textContent=generated?"Using a Vesper scene.":"Using your Windows desktop.";
+   if(generated)setTimeout(async()=>{
+     if(!(await window.layerState()).wallpaper){info.textContent="Wallpaper could not attach. Your original desktop remains available.";toast(info.textContent)}
+   },2500)
+ }catch(error){info.textContent=error.message;toast(error.message)}
+}
+$("#externalDesktop").onclick=()=>desktopBackground(false);
+$("#applyScene").onclick=()=>desktopBackground(true);
+if(mode==="editor"&&native){
+ document.addEventListener("transitionrun",e=>{
+  if(e.target.closest("nav,aside,main section") && ["transform","width","height","bottom","scale"].includes(e.propertyName))animateClip();
+ });
+ window.addEventListener("resize",animateClip);
+ const resizeClip=new ResizeObserver(updateClip);
+ for(const box of all("dialog,nav,aside,header,output"))resizeClip.observe(box);
+ document.addEventListener("animationstart",e=>{if(e.target.matches("dialog,output,section"))animateClip()});
+ document.addEventListener("pointerup",animateClip);
+
+ new MutationObserver(changes=>{
+  if(!transparent)return;
+  if(changes.some(({target})=>target.matches("dialog,nav,header,aside,main section,output,body")||target.matches("nav button")))updateClip();
+ }).observe(document.body,{attributes:true,subtree:true,attributeFilter:["hidden","open","class"]});
 }
 function companion() {
   const c = $("#face").getContext("2d");

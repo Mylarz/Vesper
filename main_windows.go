@@ -72,16 +72,33 @@ func main() {
 		profile = "RecoveryEdge"
 	}
 
-	w := web.NewWithOptions(web.WebViewOptions{DataPath: filepath.Join(dir, profile), AutoFocus: true, WindowOptions: web.WindowOptions{Title: "Vesper", IconId: 1, Width: 1100, Height: 700, Center: true}})
+	// The WebView host shows its initial window synchronously. Keep it tiny
+	// until the desktop region is calculated. Safe mode always opens the editor.
+	normal := mode == "editor" && !safe && !(len(os.Args) == 2 && os.Args[1] == "--editor")
+	width, height := uint(1100), uint(700)
+	if normal || mode != "editor" {
+		width, height = 1, 1
+	}
+	previous := win("GetForegroundWindow")
+	w := web.NewWithOptions(web.WebViewOptions{DataPath: filepath.Join(dir, profile), AutoFocus: !normal && mode == "editor", WindowOptions: web.WindowOptions{Title: "Vesper", IconId: 1, Width: width, Height: height, Center: true}})
 	if w == nil {
 		panic("WebView2 unavailable")
 	}
 	defer w.Destroy()
 	hwnd := uintptr(w.Window())
 	if mode == "editor" {
-		win("ShowWindow", hwnd, 3)
+		if normal {
+			win("SetWindowPos", hwnd, 1, 0, 0, 0, 0, 0x13)
+			if previous != 0 && previous != hwnd {
+				win("SetForegroundWindow", previous)
+			}
+		} else {
+			win("ShowWindow", hwnd, 3)
+		}
 		hotkey = emergency(hwnd)
-		clean := tray(hwnd)
+		clean := tray(hwnd, func() {
+			w.Dispatch(func() { w.Eval("if(typeof updateOverlay==='function' && transparent)updateOverlay(false)") })
+		})
 		defer clean()
 		defer stopChild("island")
 		defer stopChild("wallpaper")
@@ -107,9 +124,12 @@ func main() {
 	}
 	bind("rendererHealth", func(ok bool) {
 		if ok {
-			log.Print("Renderer ready")
+			log.Printf("Renderer ready, desktop mode %t", overlay)
 		} else {
 			log.Print("Renderer error. Restart Vesper in Safe Mode if needed.")
+			if normal && !overlay {
+				win("ShowWindow", hwnd, 3)
+			}
 		}
 	})
 	bind("loadLayout", func() string {
@@ -122,6 +142,27 @@ func main() {
 
 	bind("systemStatus", func() systemInfo { return status(hwnd) })
 	if mode == "editor" {
+		bind("startDesktop", func(index int, editor bool) int {
+			if !normal || editor {
+				win("ShowWindow", hwnd, 3)
+				return -1
+			}
+			ms := screens()
+			if index < 0 || index >= len(ms) {
+				index = 0
+				for i, m := range ms {
+					if m.Flags&1 != 0 {
+						index = i
+						break
+					}
+				}
+			}
+			if !overlayMode(hwnd, true, index) {
+				win("ShowWindow", hwnd, 3)
+				return -1
+			}
+			return index
+		})
 		bind("exportScene", func(data string) string { return exportFrame(dir, data) })
 		bind("diagnosticFile", func() bool { return diagnostics(dir, version, safe, hotkey) })
 		bind("sessionSnapshot", func(which string) string {

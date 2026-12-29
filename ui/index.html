@@ -50,8 +50,10 @@
 <p id="palette">Sky palette</p><div id="walls"></div>
 <div class="windows">
 <p>Desktop layers</p>
+<label>Open editor on launch<input type="checkbox" data-pref="editorFirst"></label>
+<label>Leave room for desktop icons<input type="checkbox" data-pref="iconSpace"></label>
 <label>Display<select id="display"></select></label>
-<div id="displaySlots"><button id="displaySave">Save display layout</button><button id="displayLoad">Load display layout</button></div><div><button id="overlay">Show desktop widgets</button><button id="wallpaper">Start wallpaper</button><button id="floating">Float island</button></div>
+<div id="displaySlots"><button id="displaySave">Save display layout</button><button id="displayLoad">Load display layout</button></div><div><button id="overlay">Show desktop</button><button id="wallpaper">Start wallpaper</button><button id="floating">Float island</button></div>
 <button id="externalDesktop">Use Windows or Wallpaper Engine</button>
 <p>Keep your own wallpaper behind the dock and widgets. F3 returns to the editor.</p>
 <details id="engineDetails"><summary>Wallpaper Engine controls</summary>
@@ -73,6 +75,7 @@
 <label>Atmosphere<select data-pref="atmosphere"><option>Off</option><option>Snow</option><option>Rain</option><option>Fireflies</option></select></label>
 <label>Density<input type="range" min="0" max="100" data-pref="density"></label>
 <label>Wind<input type="range" min="-100" max="100" data-pref="wind"></label>
+<div class="windows"><button id="applyScene">Apply scene to desktop</button><p>Uses the selected generated scene behind your icons until Vesper exits.</p></div>
 <div id="scenes"></div>
 <p>Local media</p><div><button id="import">Image or video</button><button id="clearMedia">Clear</button><button data-act="pick">Open audio</button></div>
 <p>Imported media stays in this editor session.</p>
@@ -114,7 +117,8 @@
 <label>Frame limit<select data-pref="fps"><option>15</option><option>24</option><option>30</option><option>60</option><option>120</option></select></label>
 <label>Rendering width<select data-pref="resolution"><option>960</option><option>1280</option><option>1920</option><option>2560</option></select></label>
 <label class="windows">Pause for fullscreen apps<input type="checkbox" data-pref="game"></label>
-<label class="windows">Reduce motion on battery<input type="checkbox" data-pref="batterySaver"></label>
+<label class="windows">Limit background FPS on battery<input type="checkbox" data-pref="batterySaver"></label>
+<button id="enableMotion">Enable animations</button><p id="motionHint">Overrides reduced motion for Vesper and resumes the wallpaper.</p>
 <label>Transition speed<select data-pref="tempo"><option>Quick</option><option>Balanced</option><option>Relaxed</option></select></label>
 <label>Fade between scenes<input type="checkbox" data-pref="fadeScenes"></label>
 <label>Reduce transitions<input type="checkbox" data-pref="reduced"></label>

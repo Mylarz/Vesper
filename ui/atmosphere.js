@@ -106,6 +106,7 @@ function installAtmosphere() {
     capture.disabled = true;
     status.textContent = "Saving frame…";
     try {
+      if(externalDesktop())draw();
       const data = sky.toDataURL("image/png");
       if (!data.startsWith("data:image/png;base64,")) throw Error();
       const size = sky.width + " × " + sky.height;

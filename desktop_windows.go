@@ -331,7 +331,7 @@ var overlay bool
 var oldStyle, oldEx uintptr
 
 func overlayMode(h uintptr, active bool, index int) bool {
-	if active == overlay {
+	if active == overlay && !active {
 		return true
 	}
 	if active {
@@ -340,12 +340,28 @@ func overlayMode(h uintptr, active bool, index int) bool {
 			return false
 		}
 		b := ms[index].Work
-		win("ShowWindow", h, 9)
-		oldStyle = win("GetWindowLongPtrW", h, ^uintptr(15))
-		oldEx = win("GetWindowLongPtrW", h, ^uintptr(19))
+		if !b.valid() {
+			return false
+		}
+		// Never expose a full-screen input rectangle during an asynchronous layout.
+		mask, _, _ := gdi.NewProc("CreateRectRgn").Call(0, 0, 1, 1)
+		if mask == 0 {
+			return false
+		}
+		if win("SetWindowRgn", h, mask, 0) == 0 {
+			gdi.NewProc("DeleteObject").Call(mask)
+			return false
+		}
+		if win("IsZoomed", h) != 0 || win("IsIconic", h) != 0 {
+			win("ShowWindow", h, 9)
+		}
+		if !overlay {
+			oldStyle = win("GetWindowLongPtrW", h, ^uintptr(15))
+			oldEx = win("GetWindowLongPtrW", h, ^uintptr(19))
+		}
 		win("SetWindowLongPtrW", h, ^uintptr(15), 0x90000000)
 		win("SetWindowLongPtrW", h, ^uintptr(19), 0x80)
-		if win("SetWindowPos", h, 0, uintptr(b.X), uintptr(b.Y), uintptr(b.R-b.X), uintptr(b.B-b.Y), 0x60) == 0 {
+		if win("SetWindowPos", h, 1, uintptr(b.X), uintptr(b.Y), uintptr(b.R-b.X), uintptr(b.B-b.Y), 0x70) == 0 {
 			overlay = true
 			overlayMode(h, false, 0)
 			return false
@@ -419,7 +435,7 @@ func shellPID() uint32 {
 	}
 	return pid
 }
-func tray(h uintptr) func() {
+func tray(h uintptr, onRestore func()) func() {
 	explorer := shellPID()
 	var n notify
 	n.Size = uint32(unsafe.Sizeof(n))
@@ -435,8 +451,18 @@ func tray(h uintptr) func() {
 	call := windows.NewLazySystemDLL("shell32.dll").NewProc("Shell_NotifyIconW")
 	var old uintptr
 	taskbar := win("RegisterWindowMessageW", uintptr(unsafe.Pointer(wide("TaskbarCreated"))))
-	restore := func() { overlayMode(h, false, 0); win("ShowWindow", h, 3); win("SetForegroundWindow", h) }
+	restore := func() { overlayMode(h, false, 0); win("ShowWindow", h, 3); win("SetForegroundWindow", h); onRestore() }
 	callback := syscall.NewCallback(func(hwnd, msg, a, b uintptr) uintptr {
+		// Return the interactive widget surface to desktop level after a click.
+		if overlay && msg == 6 && a&0xffff == 0 {
+			win("PostMessageW", h, 0x8000+113, 0, 0)
+		}
+		if msg == 0x8000+113 {
+			if overlay && win("GetForegroundWindow") != h {
+				win("SetWindowPos", h, 1, 0, 0, 0, 0, 0x13)
+			}
+			return 0
+		}
 		// Exit clipped mode if Windows rearranges the work area or monitors.
 		if msg == 0x7e || (msg == 0x1a && a == 0x2f) {
 			win("PostMessageW", h, 0x8000+112, 0, 0)
