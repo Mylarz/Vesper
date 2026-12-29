@@ -92,7 +92,7 @@ const apps = [
   ["island", "Media", "#464256,#060815"],
   ["wall", "Wallpaper", "#62e9ce,#177d87"],
   ["settings", "Customize", "#ada7ff,#6451d8"],
-  ["minimize", native ? "Minimize" : "Full screen", "#607188,#202338"],
+  ["minimize", native ? "Collapse dock" : "Full screen", "#607188,#202338"],
 ];
 apps.forEach((a) => {
   if (native || !["allApps", "files", "notes", "calc"].includes(a[0]))
@@ -177,6 +177,7 @@ function move(el, x, y) {
 let islandGeometry = "";
 function placeIsland() {
   if (mode === "island") {
+    $("aside").style.setProperty("--islandScale",state.zoom);
     const open = $("aside").classList.contains("open"),
       key = [open, state.zoom, state.anchor].join();
     if (key !== islandGeometry) {
@@ -307,7 +308,7 @@ function layout() {
   const main = $("main"),
     margin = Math.min(42, innerWidth * 0.03);
   main.style.insetInline = margin + "px";
-  if(transparent && state.iconSpace && innerWidth>=940)main.style.left=(margin+90)+"px";
+  if(externalDesktop() && state.iconSpace && innerWidth>=940)main.style.left=(margin+90)+"px";
   main.style.width = "auto";
   for (const el of widgets) {
     el.hidden =
@@ -395,6 +396,7 @@ function refresh() {
         if (id === "walls") {
           state.wall = i;
           state.effect = 0;
+          if(externalDesktop()) desktopBackground(true);
         } else
           state.hidden = state.hidden.includes(s)
             ? state.hidden.filter((x) => x !== s)
@@ -545,7 +547,11 @@ document.onclick = async (e) => {
       }
       if (!native) return $("#picker").click();
       return window.desktopAction(k);
+    case "allApps":
+      if(window.shortcutMenu)return openLauncher();
+      return window.desktopAction(k);
     case "minimize":
+      if(native) return foldDock(!nav.hidden);
       if (!native)
         return document.fullscreenElement
           ? document.exitFullscreen()
@@ -701,23 +707,35 @@ const sky = $("#sky"),
   scene = $("#scene"),
   base = document.createElement("canvas"),
   ridge = document.createElement("canvas");
+const previewLandscape=document.createElement("canvas");
 const reflection = document.createElement("canvas");
 const curtains = [document.createElement("canvas"),document.createElement("canvas")];
-let W, H, landscapeKey="",curtainKey="";
+let W, H, landscapeKey="",previewKey="",curtainKey="";
 function paint() {
   sceneTransition();
   W = Math.max(1,Math.min(state.resolution,innerWidth));
   H = Math.max(1,Math.round((innerHeight * W) / Math.max(1,innerWidth)));
   if(sky.width!==W||sky.height!==H){sky.width=W;sky.height=H}
   const key=[W,H,state.wall].join("/");
-  if(key!==landscapeKey){
+  const aurora=!externalDesktop()&&!state.night&&!state.effect;
+  const needsLandscape=aurora||(!externalDesktop()&&[16,18].includes(state.effect));
+  if(key!==previewKey||(needsLandscape&&key!==landscapeKey)){
     landscapeKey=key;
     buildLandscape();
+  }
+  if(!aurora){
+    for(const canvas of [reflection,...curtains])if(canvas.width)canvas.width=0;
+    curtainKey="";
+  }
+  if(!needsLandscape){
+    for(const canvas of [base,ridge])if(canvas.width)canvas.width=0;
+    landscapeKey="";
   }
   signal();
   if(!externalDesktop())draw();
 }
 function buildLandscape(){
+  previewKey=landscapeKey;
   for (const el of [base,ridge]) {el.width=W;el.height=H}
   reflection.width=W;reflection.height=Math.ceil(H*.48);
   const c=base.getContext("2d"),r=ridge.getContext("2d");
@@ -765,6 +783,11 @@ function buildLandscape(){
     r.lineTo(W, H);
     r.fill();
   }
+  previewLandscape.width=240;
+  previewLandscape.height=136;
+  const preview=previewLandscape.getContext("2d");
+  preview.drawImage(base,0,0,240,136);
+  preview.drawImage(ridge,0,0,240,136);
   scene.width = 320;
   scene.height = 320;
   const s = scene.getContext("2d");
@@ -804,8 +827,10 @@ function drawBackground() {
     return;
   }
 
+  if(!landscapeKey){landscapeKey=[W,H,state.wall].join("/");buildLandscape()}
   const c=sky.getContext("2d"),water=Math.max(1,Math.floor(H*.775));
   const pad=Math.ceil(W*.125);
+  if(!reflection.width){reflection.width=W;reflection.height=Math.ceil(H*.48)}
   if(curtainKey!==landscapeKey){
     curtainKey=landscapeKey;
     bakeCurtains(pad,water);
@@ -922,11 +947,21 @@ async function boot() {
     all(".track b").forEach((e) => (e.textContent = "Music"));
   }
   if(native && mode==="editor" && window.startDesktop){
+    if(window.shellHost && await window.shellHost()){
+      state.windowsBackground=false;
+      state.running=true;
+      state.hideDock=false;
+      state.pins=state.pins.filter(x=>!["allApps","settings"].includes(x));
+      $("#externalDesktop").hidden=true;
+      $("#login").disabled=true;
+      $("#feedback").textContent="Shell host mode · Vesper does not change Windows sign-in settings.";
+    }
     const display=await window.startDesktop(Number.isInteger(state.desktopDisplay)?state.desktopDisplay:-1,!!state.editorFirst);
     if(display>=0){
       state.desktopDisplay=display;
-      transparent=externalActive=true;
-      document.body.classList.add("externalDesktop");
+      transparent=true;
+      externalActive=!!state.windowsBackground;
+      document.body.classList.toggle("externalDesktop",externalActive);
     }
   }
   initStudio();

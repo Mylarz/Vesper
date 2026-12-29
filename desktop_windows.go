@@ -114,7 +114,10 @@ func islandSize(h uintptr, m monitor, open bool, zoom, x float64) {
 		if i == 0 && win("GetDpiForWindow", h) != dpi {
 			continue
 		}
-		radius := max(uintptr(18), dpi/4)
+		radius := uintptr(r.B - r.Y)
+		if open {
+			radius = radius * 64 / 162
+		}
 		region, _, _ := gdi.NewProc("CreateRoundRectRgn").Call(0, 0, uintptr(r.R-r.X+1), uintptr(r.B-r.Y+1), radius, radius)
 		if region != 0 && win("SetWindowRgn", h, region, 1) == 0 {
 			gdi.NewProc("DeleteObject").Call(region)

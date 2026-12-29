@@ -52,7 +52,7 @@ function sceneTransition() {
   if (
     !state.fadeScenes ||
     quiet() || eco ||
-    transparent ||
+    externalDesktop() ||
     state.effect < 0 ||
     previous.startsWith("-1/") ||
     !sky.width ||

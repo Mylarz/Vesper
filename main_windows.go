@@ -74,6 +74,7 @@ func main() {
 
 	// The WebView host shows its initial window synchronously. Keep it tiny
 	// until the desktop region is calculated. Safe mode always opens the editor.
+	shellHost := len(os.Args) == 2 && os.Args[1] == "--shell" && !safe
 	normal := mode == "editor" && !safe && !(len(os.Args) == 2 && os.Args[1] == "--editor")
 	width, height := uint(1100), uint(700)
 	if normal || mode != "editor" {
@@ -142,8 +143,19 @@ func main() {
 
 	bind("systemStatus", func() systemInfo { return status(hwnd) })
 	if mode == "editor" {
+		if !safe {
+			bindLauncher(bind, hwnd)
+		}
+		bind("shellHost", func() bool { return shellHost })
+		bind("fullDesktop", func() bool {
+			if safe || !overlay {
+				return false
+			}
+			// A complete desktop needs no per-widget clipping region.
+			return win("SetWindowRgn", hwnd, 0, 1) != 0
+		})
 		bind("startDesktop", func(index int, editor bool) int {
-			if !normal || editor {
+			if !normal || (editor && !shellHost) {
 				win("ShowWindow", hwnd, 3)
 				return -1
 			}
@@ -240,8 +252,6 @@ func main() {
 			key := user.NewProc("keybd_event")
 			key.Call(code, 0, 1, 0)
 			key.Call(code, 0, 3, 0)
-		case "minimize":
-			user.NewProc("ShowWindowAsync").Call(hwnd, 6)
 		case "files":
 			return launch(filepath.Join(root, "explorer.exe"))
 		case "notes", "calc":

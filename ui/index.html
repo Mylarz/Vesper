@@ -7,7 +7,7 @@
 <style>/*STYLE*/</style>
 <body>
 <video muted loop playsinline id="movie" hidden></video><canvas id="sky"></canvas>
-<header><button data-act="settings"><b class="logo">✦</b> Vesper</button><span id="date"></span><button data-act="settings" title="Customize" data-icon="settings"></button><button data-act="minimize" title="Minimize or toggle fullscreen" data-icon="down"></button></header>
+<header><button data-act="settings"><b class="logo">✦</b> Vesper</button><span id="date"></span><button data-act="settings" title="Customize" data-icon="settings"></button><button data-act="minimize" title="Toggle dock or full screen" data-icon="down"></button></header>
 <main>
 <section id="calendar"><small id="month"></small><strong id="day"></strong><div id="week"></div></section>
 <section id="land"><small>BOREALIS</small><canvas id="scene"></canvas><button data-act="wall" title="Next wallpaper" data-icon="next"></button></section>
@@ -39,7 +39,7 @@
 <button id="pill" data-act="island" aria-expanded="false"><span class="art"></span><b></b><span class="eq">ııııı</span></button>
 <div id="player"><input type="range" min="0" max="1000" value="0" id="timeline" aria-label="Track position" hidden><div class="track"><b>System audio</b><span>Windows media</span></div><div class="controls"></div></div>
 </aside>
-<nav></nav><footer id="edge"></footer>
+<nav></nav><button id="unfold" aria-label="Show dock" hidden>⌃</button><footer id="edge"></footer>
 <dialog aria-label="Vesper control center">
 <div id="heading"><b>✦ &nbsp; Vesper</b><button id="findAction" title="Search Vesper">Search &nbsp; Ctrl K</button><button data-act="close" title="Close" data-icon="close"></button></div>
 <div id="pages"></div>
@@ -53,9 +53,9 @@
 <label>Open editor on launch<input type="checkbox" data-pref="editorFirst"></label>
 <label>Leave room for desktop icons<input type="checkbox" data-pref="iconSpace"></label>
 <label>Display<select id="display"></select></label>
-<div id="displaySlots"><button id="displaySave">Save display layout</button><button id="displayLoad">Load display layout</button></div><div><button id="overlay">Show desktop</button><button id="wallpaper">Start wallpaper</button><button id="floating">Float island</button></div>
-<button id="externalDesktop">Use Windows or Wallpaper Engine</button>
-<p>Keep your own wallpaper behind the dock and widgets. F3 returns to the editor.</p>
+<div id="displaySlots"><button id="displaySave">Save display layout</button><button id="displayLoad">Load display layout</button></div><div><button id="overlay">Show desktop</button><button id="wallpaper" hidden>Start wallpaper</button><button id="floating">Float island</button></div>
+<button id="ownDesktop">Use Vesper desktop</button><button id="externalDesktop">Use Windows or Wallpaper Engine</button>
+<p>Vesper fills the work area. Choose Windows to show your original desktop icons and wallpaper. F3 opens the editor.</p>
 <details id="engineDetails"><summary>Wallpaper Engine controls</summary>
 <p>Pin wallpaper32.exe or wallpaper64.exe under Dock. Start Wallpaper Engine and choose a playlist there. Controls apply to all displays.</p>
 <div id="engineActions"><button disabled data-engine="pause">Pause</button><button disabled data-engine="play">Resume</button><button disabled data-engine="nextWallpaper">Next wallpaper</button></div>
@@ -75,10 +75,10 @@
 <label>Atmosphere<select data-pref="atmosphere"><option>Off</option><option>Snow</option><option>Rain</option><option>Fireflies</option></select></label>
 <label>Density<input type="range" min="0" max="100" data-pref="density"></label>
 <label>Wind<input type="range" min="-100" max="100" data-pref="wind"></label>
-<div class="windows"><button id="applyScene">Apply scene to desktop</button><p>Uses the selected generated scene behind your icons until Vesper exits.</p></div>
+<div class="windows"><button id="applyScene">Apply scene to desktop</button><p>Use a scene or local file on the Vesper desktop. Switch back to Windows in Workspace.</p></div>
 <div id="scenes"></div>
 <p>Local media</p><div><button id="import">Image or video</button><button id="clearMedia">Clear</button><button data-act="pick">Open audio</button></div>
-<p>Imported media stays in this editor session.</p>
+<p>Local files stay on this desktop until Vesper exits.</p>
 <label>Audio sensitivity<input type="range" min="0" max="250" data-pref="gain"></label>
 <label>Motion speed<input type="range" min="10" max="200" data-pref="speed"></label>
 <label>Glow<input type="range" min="0" max="100" data-pref="bloom"></label>
@@ -108,8 +108,8 @@
 <label>Auto-hide<input type="checkbox" data-pref="hideDock"></label>
 <label>Dot matrix<input type="checkbox" data-pref="dots"></label>
 <label>Magnification<input type="range" min="0" max="65" data-pref="magnify"></label>
-<p>Drag icons to reorder. Select pinned shortcuts below.</p>
-<div id="pins"></div>
+<p>Choose dock buttons. Use the arrows to reorder them.</p>
+<div id="pins"></div><button id="resetDock">Restore default buttons</button>
 <label class="windows">Show running windows in dock<input data-pref="running" type="checkbox"></label><div class="windows"><button data-act="recycle">Recycle Bin</button><button id="apps">Running windows</button></div>
 </article>
 <article id="power" hidden>
@@ -146,6 +146,7 @@
 <div id="matches"></div>
 <div class="keys">↑ ↓ &nbsp; Navigate &nbsp; · &nbsp; Enter &nbsp; Select</div>
 </dialog>
+<dialog id="launcher" aria-label="App launcher"><div><b>Apps</b><button id="launcherClose">Close</button></div><input id="appSearch" type="search" placeholder="Search desktop and Start menu shortcuts" aria-label="Search apps"><div id="appChoices"></div><button id="windowsApps">All Windows apps</button></dialog>
 <output hidden></output>
 <script>/*SCRIPT*/</script>
 </body></html>

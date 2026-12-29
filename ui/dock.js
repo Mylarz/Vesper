@@ -349,3 +349,34 @@ function installDock() {
   make(manager, "Browse dock apps", () => open(null));
   refreshWindows();
 }
+
+async function openLauncher(){
+  const panel=$("#launcher"),input=$("#appSearch"),results=$("#appChoices");
+  if(panel.open)return;
+  input.value="";
+  results.textContent="Loading shortcuts…";
+  panel.showModal();
+  input.focus();
+  $("#launcherClose").onclick=()=>panel.close();
+  $("#windowsApps").onclick=()=>{panel.close();window.desktopAction("allApps")};
+  let items=[];
+  function render(){
+    results.replaceChildren();
+    const q=input.value.trim().toLowerCase();
+    items.forEach(({Name,Group},i)=>{
+      if(!(Name+" "+Group).toLowerCase().includes(q))return;
+      const b=make(results,Name,async()=>{
+        if(await window.openShortcut(i))panel.close();
+        else b.textContent="Unavailable · "+Name;
+      });
+      const group=document.createElement("small");
+      group.textContent=Group;b.append(group);
+    });
+    if(!results.children.length)results.textContent="No matching shortcuts";
+    results.scrollTop=0;updateClip();
+  }
+  input.oninput=render;
+  input.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)results.querySelector("button")?.click()};
+  try{items=await window.shortcutMenu();render()}
+  catch{results.textContent="Shortcuts unavailable"}
+}

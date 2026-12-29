@@ -155,9 +155,7 @@ function applyPrefs() {
     el.classList.toggle("active", state.effect === i),
   );
   elements.forEach((el) => (el.hidden = state.pins.includes(el.dataset.act)));
-  all("#pins button").forEach((el) =>
-    el.classList.toggle("active", !state.pins.includes(el.dataset.key)),
-  );
+  all("#pins input").forEach(el=>el.checked=!state.pins.includes(el.dataset.key));
   syncCapture();
   movie.hidden = !(backgroundURL && !localImage && state.effect === -1);
   if (externalDesktop() || resting || movie.hidden || state.paused || blocked) movie.pause();
@@ -186,6 +184,7 @@ function initStudio() {
   scenes.forEach((s, i) => {
     const b = make($("#scenes"), s, () => {
       state.effect = i;
+      if(externalDesktop()) desktopBackground(true);
       refresh();
       save();
     });
@@ -273,6 +272,13 @@ function initStudio() {
   }
   if(typeof installDock==="function")installDock();
 }
+function foldDock(fold){
+  nav.hidden=fold;
+  $("#unfold").hidden=!fold;
+  nav.classList.toggle("shown",!fold);
+  if(!fold)animateUI(nav,[{opacity:0,translate:"0 12px"},{opacity:1,translate:"0 0"}],220);
+  updateClip();
+}
 function initDock() {
   let dragging = null;
   for (const key of state.order) {
@@ -296,19 +302,54 @@ function initDock() {
         el.compareDocumentPosition(dragging) & 4 ? el : el.nextSibling,
       );
       state.order = [...nav.children].map((b) => b.dataset.act).filter(Boolean);
+      renderButtons();
       save();
     };
     el.ondragend = () => (dragging = null);
-    if (el.dataset.act !== "settings")
-      make($("#pins"), el.getAttribute("aria-label"), () => {
-        const key = el.dataset.act;
-        state.pins = state.pins.includes(key)
-          ? state.pins.filter((x) => x !== key)
-          : [...state.pins, key];
-        applyPrefs();
-        save();
-      }).dataset.key = el.dataset.act;
   });
+  function renderButtons(){
+    const row=$("#pins"),buttons=[...nav.children].filter(b=>elements.includes(b));
+    row.replaceChildren();
+    buttons.forEach((b,i)=>{
+      const key=b.dataset.act,name=b.getAttribute("aria-label");
+      const item=document.createElement("div"),label=document.createElement("label"),check=document.createElement("input");
+      check.type="checkbox";
+      check.dataset.key=key;
+      check.checked=!state.pins.includes(key);
+      check.disabled=key==="settings";
+      check.onchange=()=>{
+        state.pins=state.pins.filter(x=>x!==key);
+        if(!check.checked)state.pins.push(key);
+        applyPrefs();save();updateClip();
+      };
+      label.append(check,name);
+      item.append(label);
+      for(const delta of [-1,1]){
+        const move=make(item,delta<0?"↑":"↓",()=>{
+          const other=buttons[i+delta];
+          if(!other)return;
+          if(delta<0)other.before(b);else other.after(b);
+          state.order=[...nav.children].filter(n=>elements.includes(n)).map(n=>n.dataset.act);
+          renderButtons();save();updateClip();
+        });
+        move.disabled=!buttons[i+delta];
+        move.setAttribute("aria-label","Move "+name+(delta<0?" up":" down"));
+      }
+      row.append(item);
+    });
+  }
+  $("#resetDock").onclick=()=>{
+    state.order=[];state.pins=[];
+    nav.prepend(...elements);
+    renderButtons();applyPrefs();save();updateClip();
+  };
+  renderButtons();
+  $("#unfold").onclick=()=>foldDock(false);
+  nav.oncontextmenu=e=>{
+    if(e.target.closest(".dockExtra"))return;
+    e.preventDefault();$("dialog").showModal();page(3);
+    $("#pins").scrollIntoView({block:"center"});
+  };
   $("#edge").onpointerenter = () => nav.classList.add("shown");
   nav.onpointerleave = () => nav.classList.remove("shown");
 }
@@ -463,6 +504,9 @@ function initTools() {
       }
     } else movie.src = backgroundURL;
     state.effect = -1;
+    state.paused=false;
+    e.target.value="";
+    if(native && !recoverySession) await desktopBackground(true);
     refresh();
     save();
   };
@@ -679,9 +723,14 @@ function flushClip(){
  if(!transparent)return;
  if(clipPending){clipDirty=true;return}
  const modal=all("dialog[open]");
- const nodes=[...widgets.filter(el=>!el.hidden),$("header"),nav,bar,$("output"),...modal];
+ if(!externalActive){
+  const w=Math.ceil(innerWidth*devicePixelRatio),h=Math.ceil(innerHeight*devicePixelRatio);
+  if(w>1&&h>1)sendRegion([[0,0,w,h,0]]);
+  return;
+ }
+ const nodes=[$("#unfold"),...widgets.filter(el=>!el.hidden),$("header"),nav,bar,$("output"),...modal];
  if(state.hideDock)nodes.push($("#edge"));
- if(nav.matches(":hover,:focus-within")||nav.classList.contains("lens"))nodes.push(...nav.children);
+ if(!nav.hidden)nodes.push(...nav.children);
  const pixels=[];
  for(const el of nodes){
   if(el.hidden)continue;
@@ -689,9 +738,17 @@ function flushClip(){
   if(r.width<1||r.height<1||r.bottom<=0||r.top>=innerHeight||r.left>=innerWidth||r.right<=0)continue;
   const css=getComputedStyle(el);
   if(css.visibility==="hidden")continue;
-  pixels.push([r.left,r.top,r.right,r.bottom,2*(parseFloat(css.borderTopLeftRadius)||0)].map(n=>Math.round(n*devicePixelRatio)));
+  const corner=css.borderTopLeftRadius, radius=parseFloat(corner)||0;
+  const scale=corner.includes("%")?Math.min(r.width,r.height)/100:r.width/(el.offsetWidth||r.width);
+  const diameter=Math.min(r.width,r.height,2*radius*scale);
+  const pad=el.parentNode===nav?2:0;
+  const d=devicePixelRatio;
+  pixels.push([Math.floor((r.left-pad)*d),Math.floor((r.top-pad)*d),Math.ceil((r.right+pad)*d),Math.ceil((r.bottom+pad)*d),Math.round(diameter*d)]);
  }
  if(!pixels.length)return;
+ sendRegion(pixels);
+}
+function sendRegion(pixels){
  const key=JSON.stringify(pixels);
  if(key===lastBoxes)return;
  lastBoxes=key;clipPending=true;
@@ -699,13 +756,13 @@ function flushClip(){
    if(!transparent||key!==lastBoxes)return;
    if(await window.overlayMode(false,0)){updateOverlay(false);toast("Desktop clipping failed. Returned to editor.")}
  }
- window.clipWidgets(pixels).then(ok=>ok===false?recover():null,recover).finally(()=>{
+ (externalActive||!window.fullDesktop?window.clipWidgets(pixels):window.fullDesktop()).then(ok=>ok===false?recover():null,recover).finally(()=>{
    clipPending=false;
    if(clipDirty){clipDirty=false;updateClip()}
  });
 }
 function animateClip(){
- if(!transparent)return;
+ if(!externalDesktop())return;
  clipUntil=performance.now()+(quiet()?0:550);
  if(clipPump)return;
  const step=()=>{
@@ -719,13 +776,15 @@ function animateClip(){
 let externalActive=false;
 function externalDesktop(){return transparent && externalActive}
 function updateOverlay(on){
-  transparent=externalActive=!!on;
-  document.body.classList.toggle("externalDesktop",transparent);
-  if(on)movie.pause();
+  transparent=!!on;
+  externalActive=transparent&&!!state.windowsBackground;
+  document.body.classList.toggle("externalDesktop",externalActive);
+  if(externalActive)movie.pause();
   $("#overlay").textContent=on?"Open editor":"Show desktop";
   lastBoxes="";
   layout();
-  if(on){flushClip();animateClip()}else paint();
+  if(on){flushClip();animateClip()}
+  paint();
 }
 async function toggleOverlay(){
  if(!window.overlayMode||recoverySession)return;
@@ -741,21 +800,19 @@ $("#overlay").onclick=toggleOverlay;
 async function desktopBackground(generated){
  if(recoverySession||!window.overlayMode)return;
  const display=Number($("#display").value),info=$("#feedback");
- if(generated&&state.effect<0){toast("Select a generated scene first");return}
+ if(!Number.isInteger(display)||display<0)return toast("Choose a display first");
  try{
-   state.desktopDisplay=display;
-   await window.writeLayout(JSON.stringify(state));
-   if(!await window.setLayer("wallpaper",display,generated))throw Error("Wallpaper layer unavailable");
-   if(!generated&&(await window.layerState()).wallpaper)throw Error("Vesper wallpaper is still running.");
+   if((await window.layerState()).wallpaper)await window.setLayer("wallpaper",display,false);
    if(!await window.overlayMode(true,display))throw Error("Select an available display.");
+   state.desktopDisplay=display;
+   state.windowsBackground=!generated;
    $("dialog").close();
    updateOverlay(true);
-   info.textContent=generated?"Using a Vesper scene.":"Using your Windows desktop.";
-   if(generated)setTimeout(async()=>{
-     if(!(await window.layerState()).wallpaper){info.textContent="Wallpaper could not attach. Your original desktop remains available.";toast(info.textContent)}
-   },2500)
+   info.textContent=generated?"Using Vesper desktop.":"Using Windows desktop.";
+   await window.writeLayout(JSON.stringify(state));
  }catch(error){info.textContent=error.message;toast(error.message)}
 }
+$("#ownDesktop").onclick=()=>desktopBackground(true);
 $("#externalDesktop").onclick=()=>desktopBackground(false);
 $("#applyScene").onclick=()=>desktopBackground(true);
 if(mode==="editor"&&native){
@@ -1109,8 +1166,10 @@ function renderScene(target = sky, id = state.effect) {
       break;
     default:
       if (id === 16 || id === 18) {
-        c.drawImage(base, -W / 2, -H / 2);
-        c.drawImage(ridge, -W / 2, -H / 2);
+        if(target===sky && base.width){
+          c.drawImage(base, -W / 2, -H / 2);
+          c.drawImage(ridge, -W / 2, -H / 2);
+        }else c.drawImage(previewLandscape,-W/2,-H/2,W,H);
       }
       for (let i = 0; i < 540; i++) {
         const x = (((i * 7.281651) % 1) - 0.5) * W + sin(i + t * 0.56) * 18;

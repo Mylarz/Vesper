@@ -18,19 +18,23 @@ Workspace offers automatic Midnight from 20:00 until 07:00 local time. Under Per
 
 ## Start
 
-Exit any previous instance from the tray. Extract the portable ZIP and run Vesper.exe. By default, Vesper places its dock and widgets on your current desktop behind ordinary windows. The gaps leave your files accessible. Vesper runs as a background app and keeps Explorer in place.
+Exit your previous copy through its tray icon. Extract this ZIP into a new folder. Run Vesper.exe as your normal user. Your existing layout is shared. Leave launch at sign-in off for this test.
 
-1. Click the dock sliders or press F2 while Vesper has focus. Select your display under Workspace.
-2. To animate the wallpaper, open Scenes, pick a scene and choose Apply scene to desktop. The experimental wallpaper helper attaches behind desktop icons for this session. Exit Vesper to stop it.
-3. Under Performance, use Enable animations to override reduced motion if needed.
-4. Click the tray icon to open the editor. F3 switches views while Vesper has focus. To start in the editor, use --editor or select Open editor on launch under Workspace.
-5. The music note opens local tracks. The system player option returns to Windows media controls. Windows app metadata, artwork and seeking depend on the active media session. The standalone island controls the Windows session.
+1. Vesper fills the selected work area behind other apps. Your Windows taskbar remains available. To access your original icons and background, open the dock sliders, then Workspace and Use Windows or Wallpaper Engine. Use Vesper desktop switches back.
+2. Open Scenes and select a scene, then Apply scene to desktop. Image or video opens a local file on this desktop for this session. A supported video plays muted. Generated scenes persist.
+3. Right-click a built-in dock button to choose and reorder buttons. Scroll to My applications to pin an EXE. The down arrow folds the dock. The remaining small tab brings it back.
+4. The grid opens a searchable list of local desktop and Start menu shortcuts. All Windows apps opens the Windows apps folder. Click the top pill for larger artwork and playback controls.
+5. Press F2 while Vesper has focus for settings. F3 switches between the editor and desktop. Left-click the tray icon for the editor. Right-click to exit.
+
+## Shell hosting
+
+Normal launch leaves Explorer running. Vesper does not edit Winlogon, terminate Explorer or replace the sign-in shell. The experimental --shell argument is for a separate, already configured custom shell test account. It forces the Vesper background, running apps and launcher on startup. Launching it manually does not stop Explorer. Test this only in a disposable Windows environment before considering shell deployment. Windows apps folder and File Explorer actions explicitly launch Explorer. There is no built-in notification area replacement. Memory savings versus Explorer are unmeasured.
 
 ## Windows taskbar and Wallpaper Engine
 
-The Windows taskbar and Start menu stay available. The grid icon in Vesper opens the Windows Applications folder. Use F2, Dock & island, Pin app for a local executable on a fixed drive. A pin opens its app or focuses its matching window. Multiple matching windows open a list. Matching uses the executable path, so launchers that start another process sometimes reopen. For Store apps without a selectable EXE, use Start or All Windows apps.
+The Windows taskbar and Start menu stay available. The grid opens Vesper's app launcher. Use F2, Dock & island, Pin app for a local executable on a fixed drive. A pin opens its app or focuses its matching window. Multiple matching windows open a list. Matching uses the executable path, so launchers that start another process sometimes reopen. For Store apps without a selectable EXE, use Start or All Windows apps.
 
-Keep Windows or Wallpaper Engine running as usual. If you applied a Vesper scene, open Workspace and choose Use Windows or Wallpaper Engine to stop the wallpaper helper and return to your desktop.
+Choose Use Windows or Wallpaper Engine under Workspace to switch to clipped widgets and leave the background visible.
 
 Optional playlist controls require pinning the genuine wallpaper32.exe or wallpaper64.exe from your Wallpaper Engine installation. Run Wallpaper Engine, select a playlist, then open Workspace, Wallpaper Engine controls. Pause, Resume and Next wallpaper send commands for all displays. The status reports dispatch only. Use Wallpaper Engine itself to browse or select a specific wallpaper. Vesper does not edit Wallpaper Engine settings. See https://help.wallpaperengine.io/en/functionality/cli.html for command details.
 
@@ -62,7 +66,7 @@ Save frame exports the rendered wallpaper without widgets, at the current render
 - Shift-drag or Ctrl-scroll the editor island for position and scale. The floating island follows the saved settings.
 - Drag dock shortcuts to reorder. The dock has optional running-window shortcuts. Auto-hide reveals the dock at the lower center edge.
 - Weather uses Open-Meteo and its geocoding service. Searching sends your city to the service. When visible, the widget refreshes the selected coordinates every 30 minutes. Use Forget location to disconnect. Data sources are https://open-meteo.com/ and https://www.geonames.org/.
-- Images, video and playlists loaded by file picker stay in the editor session. Generated scenes are shared with the wallpaper helper.
+- Images, video and playlists loaded by file picker stay in the current session.
 
 ## Recovery
 
@@ -102,7 +106,7 @@ Browser tests simulate Windows calls and weather. Native Windows tests and bench
 
 1. Launch the portable build, check the shortcut status, save a note and duplicate a text widget. Restart and check both copies.
 2. Test the tray, emergency exit, safe mode, reset and snapshot restore with disposable data.
-3. Test wallpaper attachment, Explorer restart, DPI changes, display removal, overlay input and fullscreen games. The wallpaper helper depends on Explorer's undocumented WorkerW layout.
+3. Test wallpaper attachment, Explorer restart, DPI changes, display removal, overlay input and fullscreen games. Check the full desktop and clipped modes separately.
 4. Switch audio devices, test media sessions, pin and unpin an app, inspect thumbnails and measure idle CPU, memory, GPU usage and frame pacing.
 5. Test installation, startup opt-in and removal, upgrade, previous version and uninstall in a disposable Windows account.
 

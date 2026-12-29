@@ -18,6 +18,7 @@ function refreshRecoveryControls() {
     "#wallpaper",
     "#overlay",
     "#externalDesktop",
+    "#ownDesktop",
     "#applyScene",
     "#enableMotion",
     "#restore",

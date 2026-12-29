@@ -437,7 +437,7 @@ function installVisuals() {
     if(!gallery.getClientRects().length||next>=previews.length)return;
     const id=next++,canvas=previews[id];
     if(id===0){
-      const c=canvas.getContext("2d");c.drawImage(base,0,0,canvas.width,canvas.height);c.drawImage(ridge,0,0,canvas.width,canvas.height)
+      const c=canvas.getContext("2d");c.drawImage(previewLandscape,0,0,canvas.width,canvas.height)
     }else renderScene(canvas,id);
     requestGallery()
   }
