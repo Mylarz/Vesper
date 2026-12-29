@@ -266,6 +266,9 @@ func dockIcon(path string) string {
 	if count != 1 || icon == 0 {
 		return ""
 	}
+	return renderNativeIcon(icon)
+}
+func renderNativeIcon(icon uintptr) string {
 	defer win("DestroyIcon", icon)
 	const size = 48
 	dc, _, _ := gdi.NewProc("CreateCompatibleDC").Call(0)

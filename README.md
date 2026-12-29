@@ -20,10 +20,10 @@ Workspace offers automatic Midnight from 20:00 until 07:00 local time. Under Per
 
 Exit your previous copy through its tray icon. Extract this ZIP into a new folder. Run Vesper.exe as your normal user. Your existing layout is shared. Leave launch at sign-in off for this test.
 
-1. Vesper fills the selected work area behind other apps. Your Windows taskbar remains available. To access your original icons and background, open the dock sliders, then Workspace and Use Windows or Wallpaper Engine. Use Vesper desktop switches back.
-2. Open Scenes and select a scene, then Apply scene to desktop. Image or video opens a local file on this desktop for this session. A supported video plays muted. Generated scenes persist.
-3. Right-click a built-in dock button to choose and reorder buttons. Scroll to My applications to pin an EXE. The down arrow folds the dock. The remaining small tab brings it back.
-4. The grid opens a searchable list of local desktop and Start menu shortcuts. All Windows apps opens the Windows apps folder. Click the top pill for larger artwork and playback controls.
+1. The Vesper dock starts with your own pins. Click + to choose a local EXE. Right-click a pin to unpin or edit. Drag individual pins to reorder. Press F2 and choose Dock & island to manage groups, built-in buttons, glass finish and tint.
+2. With the Vesper background, drag icons to arrange them. Double-click to open. Drop an icon on the dock or right-click it and choose Pin to dock. F5 refreshes local Desktop and Public Desktop items. Workspace controls size, color, glass and arrangement. Positions are saved in Vesper only. Windows files and icon positions stay in place.
+3. For live wallpapers, run Wallpaper Engine and select your wallpaper there. Vesper checks for wallpaper32.exe and wallpaper64.exe until you choose a background explicitly. To switch manually, press F2 and choose Scenes, then Show Wallpaper Engine. This exposes the Windows wallpaper and standard desktop icons. In Workspace, enable Styled icons over Windows wallpaper for Vesper icons. If both sets appear, right-click your Windows desktop and toggle View, Show desktop icons. Restore the same option to get Windows icons back.
+4. To return to a generated scene, use Workspace, Use Vesper desktop or choose a scene under Scenes. Local images and video stay in this session. The top pill expands to show art, track information, seek position when available and controls.
 5. Press F2 while Vesper has focus for settings. F3 switches between the editor and desktop. Left-click the tray icon for the editor. Right-click to exit.
 
 ## Shell hosting
@@ -32,7 +32,7 @@ Normal launch leaves Explorer running. Vesper does not edit Winlogon, terminate 
 
 ## Windows taskbar and Wallpaper Engine
 
-The Windows taskbar and Start menu stay available. The grid opens Vesper's app launcher. Use F2, Dock & island, Pin app for a local executable on a fixed drive. A pin opens its app or focuses its matching window. Multiple matching windows open a list. Matching uses the executable path, so launchers that start another process sometimes reopen. For Store apps without a selectable EXE, use Start or All Windows apps.
+The Windows taskbar and Start menu stay available. The optional grid opens Vesper's app launcher. Use F2, Dock & island, Pin app for a local executable on a fixed drive. A pin opens its app or focuses its matching window. Multiple matching windows open a list. Matching uses the executable path, so launchers that start another process sometimes reopen. For Store apps without a selectable EXE, use Start or All Windows apps.
 
 Choose Use Windows or Wallpaper Engine under Workspace to switch to clipped widgets and leave the background visible.
 
@@ -56,7 +56,7 @@ Performance offers Quick, Balanced and Relaxed transition speeds. Fade between s
 
 In Scenes, choose Snow, Rain or Fireflies. Adjust density and wind. These effects apply to generated scenes and default to Off. Reduced motion keeps the particles still. Battery saving reduces particle count when eco mode is active.
 
-Press F4 or double-click the wallpaper in the editor for a clean view. Escape returns to the editor. Clean view resets on restart. The dock finish selector offers Color or Frost.
+Press F4 or double-click the wallpaper in the editor for a clean view. Escape returns to the editor. Clean view resets on restart. The dock finish selector offers Glass, Color or Frost.
 
 Save frame exports the rendered wallpaper without widgets, at the current rendering resolution. The browser downloads a PNG. Windows saves it under %LOCALAPPDATA%/Vesper/Frames. Exports remain after uninstall. Local images and videos are excluded.
 
@@ -92,7 +92,7 @@ $env:VESPER_TEST_HTML = New-Item -ItemType Directory -Force (Join-Path $env:TEMP
 go test -count=1 ./...
 go vet ./...
 python preview.py
-foreach ($suite in 'smoke','bridge','widgets','dock','visuals','safety','atmosphere','motion','gallery','desktop','release') {
+foreach ($suite in 'smoke','bridge','widgets','dock','visuals','safety','atmosphere','motion','gallery','desktop','surface','release') {
     node "$suite.cjs"
     if ($LASTEXITCODE) { throw "$suite failed" }
 }

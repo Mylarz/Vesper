@@ -1,12 +1,15 @@
 function installDock() {
   if (mode !== "editor" || !native || typeof window.dockEntries !== "function")
     return;
-  const controls = $("#control"),
-    manager = document.createElement("div");
+  const manager = document.createElement("div");
   manager.id = "dockManager";
   manager.innerHTML =
     '<div class="dockHead"><b>My applications</b><button type="button" id="dockAdd">＋ Pin app</button></div><p id="dockNotice" role="status">Choose an application on a local drive. Use the same folder name to group pins. Right-click a dock icon for its windows.</p><div id="dockPins"></div><label>Window previews<input type="checkbox" id="dockLive"></label>';
-  controls.append(manager);
+  $("#dockTop").after(manager);
+  const add=make(nav,"+ ",()=>picker.click());
+  add.className="addFirst";add.title="Pin an app";add.setAttribute("aria-label","Pin an app");add.hidden=true;
+  const edit=()=>{if(panel.open)panel.close();$("dialog").showModal();page(3);manager.scrollIntoView({block:"start"})};
+  add.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();edit()};
   const panel = document.createElement("dialog");
   panel.id = "dockPanel";
   panel.setAttribute("aria-label", "Dock applications");
@@ -31,6 +34,8 @@ function installDock() {
     displayed = "",
     timer = 0;
   const icons = new Map();
+  let draggedPin="";
+
   function picture(b, item) {
     const fallback = item.Name.trim().slice(0, 1).toUpperCase() || "?";
     const span = document.createElement("span");
@@ -41,7 +46,7 @@ function installDock() {
       if (icons.size > 108) icons.clear();
       icons.set(
         item.Key,
-        window.dockIcon(item.Key).catch(() => ""),
+        (item.Desktop?window.desktopIcon(item.Key):window.dockIcon(item.Key)).catch(() => ""),
       );
     }
     icons.get(item.Key).then((url) => {
@@ -92,6 +97,15 @@ function installDock() {
     render();
   });
   async function change(key, step) {
+    if(step && window.desktopItems){
+      const ids=rows.filter(x=>x.Pinned).map(x=>x.Key),i=ids.indexOf(key);
+      if(i<0||!ids[i+step])return;
+      [ids[i],ids[i+step]]=[ids[i+step],ids[i]];
+      state.pinOrder=ids;save();await refreshWindows();return;
+    }
+    if(!step && key.startsWith("desk-")){
+      state.deskPins=state.deskPins.filter(k=>k!==key);save();await refreshWindows();return;
+    }
     if (!(await window.dockChange(key, step)))
       notice.textContent = "Could not update pins.";
     else
@@ -205,7 +219,7 @@ function installDock() {
   };
   async function launch(item) {
     if (panel.open) panel.close();
-    if (!(await window.dockLaunch(item.Key)))
+    if (!(await (item.Desktop?window.desktopOpen(item.Key):window.dockLaunch(item.Key))))
       toast("Application unavailable. Try pinning it again.");
   }
   async function focus(w) {
@@ -257,6 +271,7 @@ function installDock() {
         picture(b, group);
       }
     }
+    make(actions,"Edit dock",edit);
     panel.showModal();
     if (showPreview) show(item.Windows[0]);
   }
@@ -268,8 +283,9 @@ function installDock() {
   }
   function render() {
     const visible = elements.filter((el) => !el.hidden).length;
+    add.hidden=visible>0||rows.length>0;
     const limit = Math.max(
-      0,
+      1,
       Math.min(16, Math.floor((innerWidth - 44) / 58) - visible),
     );
     const key = JSON.stringify([rows, limit, state.folders]);
@@ -304,6 +320,24 @@ function installDock() {
     for (const item of shown) {
       const b = make(nav, "", () => pick(item));
       b.className = "dockExtra";
+      if(item.Pinned && window.desktopItems){
+        b.draggable=true;
+        b.ondragstart=e=>{
+          draggedPin=item.Key;
+          e.dataTransfer.effectAllowed="move";
+          e.dataTransfer.setData("text/plain",item.Name);
+        };
+        b.ondragover=e=>{if(draggedPin)e.preventDefault()};
+        b.ondragend=()=>{draggedPin=""};
+        b.ondrop=e=>{
+          e.preventDefault();
+          const keys=rows.filter(r=>r.Pinned).map(r=>r.Key);
+          const from=keys.indexOf(draggedPin),to=keys.indexOf(item.Key);
+          if(from<0||to<0||from===to)return;
+          keys.splice(to,0,keys.splice(from,1)[0]);
+          draggedPin="";state.pinOrder=keys;save();refreshWindows();
+        };
+      }
       b.classList.toggle("running", item.Windows.length > 0);
       b.setAttribute("aria-label", item.Name);
       b.oncontextmenu = (e) => {
@@ -328,7 +362,7 @@ function installDock() {
         b.append(badge);
       }
     }
-    if (more && innerWidth > 550) {
+    if (more) {
       const b = make(nav, "•••", () => open(null));
       b.className = "dockExtra dockOverflow";
       b.setAttribute("aria-label", "More applications");
@@ -339,7 +373,16 @@ function installDock() {
     const token = ++request;
     const result = await window.dockEntries(!!state.running);
     if (token !== request) return;
-    rows = result;
+    const pinned=result.filter(x=>x.Pinned);
+    for(const key of state.deskPins){
+      const item=deskCatalog.get(key);
+      if(item)pinned.push({...item,Desktop:true,Pinned:true,Windows:[]});
+    }
+    if(window.desktopItems){
+      const ranks=new Map(state.pinOrder.map((key,i)=>[key,i]));
+      pinned.sort((a,b)=>(ranks.get(a.Key)??9999)-(ranks.get(b.Key)??9999));
+    }
+    rows=[...pinned,...result.filter(x=>!x.Pinned)];
     render();
   };
   window.addEventListener("resize", render);
@@ -379,4 +422,183 @@ async function openLauncher(){
   input.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)results.querySelector("button")?.click()};
   try{items=await window.shortcutMenu();render()}
   catch{results.textContent="Shortcuts unavailable"}
+}
+
+// Desktop item keys stay stable when Windows changes directory enumeration order.
+const deskCatalog=new Map(),deskPictures=new Map();
+let iconsReady=false,iconFrame=0,iconPage=0,draggingIcon=false;
+const pendingPictures=[];
+let readingPictures=false;
+// Avoid flooding the WebView message queue while Windows resolves shortcuts.
+async function readPictures(){
+  if(readingPictures)return;
+  readingPictures=true;
+  try{
+    while(pendingPictures.length){
+      const tasks=pendingPictures.splice(0,4);
+      await Promise.all(tasks.map(async({key,finish})=>{
+        try{finish(await window.desktopIcon(key))}catch{finish("")}
+      }));
+      if(pendingPictures.length)await new Promise(r=>setTimeout(r,12));
+    }
+  }finally{readingPictures=false}
+}
+function scheduleIcons(){
+  if(!iconsReady||iconFrame)return;
+  iconFrame=requestAnimationFrame(()=>{iconFrame=0;if(!draggingIcon)placeIcons()});
+}
+function installSurface(){
+  iconsReady=true;
+  const panel=$("#deskPrefs");
+  panel.hidden=false;
+  async function reload(){
+    $("#deskRefresh").disabled=true;
+    try{
+      const items=await window.desktopItems();
+      deskCatalog.clear();deskPictures.clear();
+      for(const item of items)deskCatalog.set(item.Key,item);
+      iconPage=0;
+      scheduleIcons();
+      await refreshWindows();
+    }catch{toast("Desktop items unavailable")}
+    finally{$("#deskRefresh").disabled=false}
+  }
+  $("#deskRefresh").onclick=reload;
+  $("#deskReset").onclick=()=>{state.deskPositions={};iconPage=0;save();scheduleIcons()};
+  $("#iconClose").onclick=()=>$("#iconMenu").close();
+  window.addEventListener("keydown",e=>{
+    if(e.key==="F5"&&!$("dialog[open]")){e.preventDefault();reload()}
+  });
+  document.addEventListener("pointerup",e=>{if(e.target.closest("main section"))scheduleIcons()});
+  if(window.engineRunning&&!state.backgroundChoice&&!$("#externalDesktop").hidden){
+    const enginePoll=setInterval(async()=>{
+      if(state.backgroundChoice||externalDesktop()){clearInterval(enginePoll);return}
+      if(!transparent||document.hidden||$("dialog[open]")||draggingIcon)return;
+      if(await window.engineRunning().catch(()=>false)){
+        if(!state.backgroundChoice&&transparent&&!$("dialog[open]")){
+          clearInterval(enginePoll);
+          state.windowsBackground=true;
+          updateOverlay(true);
+        }
+      }
+    },6000);
+  }
+  reload();
+}
+async function toggleDeskPin(item){
+  if(state.deskPins.includes(item.Key))state.deskPins=state.deskPins.filter(k=>k!==item.Key);
+  else if(state.deskPins.length<64)state.deskPins.push(item.Key);
+  else return toast("Unpin a desktop item first");
+  save();await refreshWindows();
+}
+function iconOptions(item){
+  const panel=$("#iconMenu");
+  panel.querySelector("b").textContent=item.Name;
+  $("#iconOpen").onclick=()=>{panel.close();openItem(item)};
+  $("#iconPin").textContent=state.deskPins.includes(item.Key)?"Unpin from dock":"Pin to dock";
+  $("#iconPin").onclick=()=>{panel.close();toggleDeskPin(item)};
+  panel.showModal();
+}
+async function openItem(item){
+  if(!await window.desktopOpen(item.Key))toast("Item unavailable. Press F5 to refresh.");
+}
+function placeIcons(){
+  const grid=$("#desktopGrid");
+  const windows=externalDesktop();
+  grid.hidden=!state.showIcons||(windows&&!state.styledExternal);
+  $("#deskNote").textContent=windows?
+    (state.styledExternal?"To avoid duplicates, hide Windows icons under View → Show desktop icons in the Windows desktop menu.":"Windows icons are active. Enable styled icons to use your Vesper layout here."):
+    "Drag to arrange. Double-click to open. Right-click to pin. F5 refreshes.";
+  if(grid.hidden){grid.replaceChildren();updateClip();return}
+  const size=Number(state.iconSize),w=Math.max(84,size+26),h=size+43;
+  const maxX=Math.max(10,innerWidth-w-10),maxY=Math.max(54,innerHeight-106-h);
+  const blocks=widgets.filter(x=>!x.hidden).map(x=>x.getBoundingClientRect());
+  function fits(x,y){return !blocks.some(b=>x<b.right+4&&x+w>b.left-4&&y<b.bottom+4&&y+h>b.top-4)}
+  const spots=[];
+  for(let x=10;x<=maxX;x+=w+4)for(let y=54;y<=maxY;y+=h+4)if(fits(x,y))spots.push([x,y]);
+  if(!spots.length)spots.push([10,54]);
+  // One region per visible icon in Windows wallpaper mode.
+  spots.length=Math.min(240,spots.length);
+  const items=[...deskCatalog.values()],pages=Math.ceil(items.length/spots.length);
+  iconPage=Math.max(0,Math.min(pages-1,iconPage));
+  const buttons=[],occupied=[];
+  function free(x,y){return !occupied.some(([a,b])=>Math.abs(a-x)<w&&Math.abs(b-y)<h)}
+  const shown=items.slice(iconPage*spots.length,(iconPage+1)*spots.length);
+  // On crowded pages snap to a free cell instead of covering another item.
+  const dense=shown.length>spots.length/4;
+  shown.sort((a,b)=>Number(!!state.deskPositions[b.Key])-Number(!!state.deskPositions[a.Key]));
+  for(const item of shown){
+    const saved=state.deskPositions[item.Key];
+    let x,y;
+    if(Array.isArray(saved)&&saved.length===2&&saved.every(v=>Number.isFinite(v)&&v>=0&&v<=1)){
+      x=10+saved[0]*(maxX-10);y=54+saved[1]*(maxY-54);
+    }
+    if(dense && x!==undefined){
+      let distance=Infinity,closest=null;
+      for(const point of spots){
+        const d=(point[0]-x)**2+(point[1]-y)**2;
+        if(d<distance&&free(...point)){closest=point;distance=d}
+      }
+      if(closest)[x,y]=closest;
+    }
+    if(x===undefined||!fits(x,y)||!free(x,y)){
+      [x,y]=spots.find(([a,b])=>free(a,b))||spots[occupied.length];
+    }
+    occupied.push([x,y]);
+    const b=document.createElement("button"),tile=document.createElement("span"),text=document.createElement("span");
+    b.className="deskIcon";b.title=item.Name;b.setAttribute("aria-label",item.Name);
+    b.style.cssText="left:"+x+"px;top:"+y+"px;width:"+w+"px;height:"+h+"px";
+    text.textContent=item.Name;tile.textContent=item.Name[0]||"•";b.append(tile,text);
+    if(!deskPictures.has(item.Key)){
+      deskPictures.set(item.Key,new Promise(finish=>pendingPictures.push({key:item.Key,finish})));
+      readPictures();
+    }
+    deskPictures.get(item.Key).then(url=>{
+      if(!url?.startsWith("data:image/png;base64,")||!b.isConnected)return;
+      const image=new Image();image.alt="";image.draggable=false;image.src=url;tile.replaceChildren(image);
+    });
+    let start=null;
+    b.onpointerdown=e=>{
+      if(e.button!==0)return;
+      b.setPointerCapture(e.pointerId);start=[e.clientX,e.clientY];
+    };
+    b.onpointermove=e=>{
+      if(!start)return;
+      let dx=e.clientX-start[0],dy=e.clientY-start[1];
+      if(!draggingIcon&&Math.hypot(dx,dy)<5)return;
+      draggingIcon=true;b.classList.add("moving");
+      b.style.left=Math.max(10,Math.min(maxX,x+dx))+"px";
+      b.style.top=Math.max(54,Math.min(maxY,y+dy))+"px";
+      updateClip();
+    };
+    b.onpointerup=e=>{
+      if(!draggingIcon||nav.hidden)return;
+      const r=nav.getBoundingClientRect();
+      if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){
+        draggingIcon=false;start=null;b.classList.remove("moving");
+        if(!state.deskPins.includes(item.Key))toggleDeskPin(item);
+        scheduleIcons();
+      }
+    };
+    b.onlostpointercapture=()=>{
+      start=null;if(!draggingIcon)return;
+      draggingIcon=false;b.classList.remove("moving");
+      const a=parseFloat(b.style.left),c=parseFloat(b.style.top);
+      if(fits(a,c)){
+        state.deskPositions[item.Key]=[(a-10)/Math.max(1,maxX-10),(c-54)/Math.max(1,maxY-54)];save();
+      }
+      scheduleIcons();
+    };
+    b.ondblclick=()=>openItem(item);
+    b.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openItem(item)}};
+    b.oncontextmenu=e=>{e.preventDefault();iconOptions(item)};
+    buttons.push(b);
+  }
+  if(pages>1){
+    const next=document.createElement("button");next.id="deskPage";
+    next.textContent=(iconPage+1)+" / "+pages+" ›";next.title="Next page of desktop icons";
+    next.onclick=()=>{iconPage=(iconPage+1)%pages;scheduleIcons()};
+    buttons.push(next);
+  }
+  grid.replaceChildren(...buttons);updateClip();
 }

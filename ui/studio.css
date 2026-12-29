@@ -307,10 +307,6 @@ nav button:hover {
   padding: 5px 10px;
 }
 #timeline {
-  position: absolute;
-  bottom: 4px;
-  width: 80%;
-  left: 10%;
   height: 3px;
   accent-color: var(--accent);
 }

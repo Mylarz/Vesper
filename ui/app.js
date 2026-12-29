@@ -10,7 +10,8 @@ const state = {
   atmosphere: "Off",
   density: 48,
   wind: 14,
-  dockFinish: "Color",
+  dockFinish: "Glass", dockTint:"#748cb4", iconFinish:"Glass",iconTint:"#85a2c6",
+  iconSize:44,showIcons:true,deskPositions:{},deskPins:[],pinOrder:[],
   todos: [],
   running: false,
   sizes: {},
@@ -308,7 +309,7 @@ function layout() {
   const main = $("main"),
     margin = Math.min(42, innerWidth * 0.03);
   main.style.insetInline = margin + "px";
-  if(externalDesktop() && state.iconSpace && innerWidth>=940)main.style.left=(margin+90)+"px";
+  if((externalDesktop() || (window.desktopItems && state.showIcons)) && state.iconSpace && innerWidth>=940)main.style.left=(margin+90)+"px";
   main.style.width = "auto";
   for (const el of widgets) {
     el.hidden =
@@ -946,6 +947,17 @@ async function boot() {
     all(".track span").forEach((e) => (e.textContent = "Open local audio"));
     all(".track b").forEach((e) => (e.textContent = "Music"));
   }
+  if(native && mode==="editor" && window.desktopItems){
+    if(!state.personalized){
+      state.pins=elements.map(el=>el.dataset.act);
+      state.personalized=true;
+      state.running=false;
+    }
+    for(const k of ["deskPins","pinOrder"])if(!Array.isArray(state[k]))state[k]=[];
+    if(!state.deskPositions||typeof state.deskPositions!=="object"||Array.isArray(state.deskPositions))state.deskPositions={};
+    if(window.engineRunning&&!state.backgroundChoice)
+      state.windowsBackground=await window.engineRunning().catch(()=>false);
+  }
   if(native && mode==="editor" && window.startDesktop){
     if(window.shellHost && await window.shellHost()){
       state.windowsBackground=false;
@@ -966,6 +978,7 @@ async function boot() {
   }
   initStudio();
   await setupSafety();
+  if(mode==="editor"&&window.desktopItems&&!recoverySession)installSurface();
   installAtmosphere();
   installMotion();
   clock();

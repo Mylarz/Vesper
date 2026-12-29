@@ -380,7 +380,7 @@ func overlayMode(h uintptr, active bool, index int) bool {
 	return true
 }
 func clipWidgets(h uintptr, boxes [][5]float64) bool {
-	if !overlay || len(boxes) == 0 || len(boxes) > 160 {
+	if !overlay || len(boxes) == 0 || len(boxes) > 1024 {
 		return false
 	}
 	create := gdi.NewProc("CreateRoundRectRgn")

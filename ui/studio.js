@@ -141,6 +141,11 @@ function applyPrefs() {
   b.dataset.finish = state.finish;
   b.dataset.bar = state.bar;
   b.dataset.dock = state.dockFinish;
+  b.style.setProperty("--dockTint", state.dockTint);
+  b.style.setProperty("--iconTint",state.iconTint);
+  b.style.setProperty("--iconSize",state.iconSize+"px");
+  b.dataset.icons=state.iconFinish;
+  scheduleIcons();
   b.style.setProperty("--accent", state.accent);
   b.style.setProperty("--glassBlur", state.blur + "px");
   b.style.setProperty("--mag", 1 + state.magnify / 100);
@@ -316,7 +321,7 @@ function initDock() {
       check.type="checkbox";
       check.dataset.key=key;
       check.checked=!state.pins.includes(key);
-      check.disabled=key==="settings";
+      check.disabled=false;
       check.onchange=()=>{
         state.pins=state.pins.filter(x=>x!==key);
         if(!check.checked)state.pins.push(key);
@@ -338,6 +343,11 @@ function initDock() {
       row.append(item);
     });
   }
+  $("#personalDock").hidden=!window.desktopItems;
+  $("#personalDock").onclick=()=>{
+    state.pins=elements.map(el=>el.dataset.act);
+    state.running=false;applyPrefs();refreshWindows();save();
+  };
   $("#resetDock").onclick=()=>{
     state.order=[];state.pins=[];
     nav.prepend(...elements);
@@ -348,7 +358,7 @@ function initDock() {
   nav.oncontextmenu=e=>{
     if(e.target.closest(".dockExtra"))return;
     e.preventDefault();$("dialog").showModal();page(3);
-    $("#pins").scrollIntoView({block:"center"});
+    $("#dockTop").scrollIntoView({block:"start"});
   };
   $("#edge").onpointerenter = () => nav.classList.add("shown");
   nav.onpointerleave = () => nav.classList.remove("shown");
@@ -415,7 +425,15 @@ function updateTools() {
     $("#moon span").textContent =
       Math.round(50 * (1 - cos(phase * TAU))) + "% illuminated";
   }
-  timeline.value = seek.value;
+  if(!timeline.matches(":active"))timeline.value = seek.value;
+  const line=$("#progressLine");
+  line.hidden=seek.hidden;
+  if(!line.hidden){
+    const duration=list.length?audio.duration:meta?.Duration/1000;
+    const timeLabel=n=>Number.isFinite(n)?Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0"):"–:––";
+    line.firstElementChild.textContent=timeLabel(duration*Number(timeline.value)/1000);
+    line.lastElementChild.textContent=timeLabel(duration);
+  }
   timeline.hidden = seek.hidden;
   for (const id of ["vinyl", "tape"])
     $("#" + id).classList.toggle(
@@ -728,7 +746,7 @@ function flushClip(){
   if(w>1&&h>1)sendRegion([[0,0,w,h,0]]);
   return;
  }
- const nodes=[$("#unfold"),...widgets.filter(el=>!el.hidden),$("header"),nav,bar,$("output"),...modal];
+ const nodes=[...all("#desktopGrid:not([hidden]) > button"),$("#unfold"),...widgets.filter(el=>!el.hidden),$("header"),nav,bar,$("output"),...modal];
  if(state.hideDock)nodes.push($("#edge"));
  if(!nav.hidden)nodes.push(...nav.children);
  const pixels=[];
@@ -806,6 +824,7 @@ async function desktopBackground(generated){
    if(!await window.overlayMode(true,display))throw Error("Select an available display.");
    state.desktopDisplay=display;
    state.windowsBackground=!generated;
+   state.backgroundChoice=generated?"scene":"windows";
    $("dialog").close();
    updateOverlay(true);
    info.textContent=generated?"Using Vesper desktop.":"Using Windows desktop.";
@@ -813,7 +832,7 @@ async function desktopBackground(generated){
  }catch(error){info.textContent=error.message;toast(error.message)}
 }
 $("#ownDesktop").onclick=()=>desktopBackground(true);
-$("#externalDesktop").onclick=()=>desktopBackground(false);
+$("#engineBackground").onclick=$("#externalDesktop").onclick=()=>desktopBackground(false);
 $("#applyScene").onclick=()=>desktopBackground(true);
 if(mode==="editor"&&native){
  document.addEventListener("transitionrun",e=>{

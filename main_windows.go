@@ -145,6 +145,7 @@ func main() {
 	if mode == "editor" {
 		if !safe {
 			bindLauncher(bind, hwnd)
+			bindSurface(bind, hwnd)
 		}
 		bind("shellHost", func() bool { return shellHost })
 		bind("fullDesktop", func() bool {

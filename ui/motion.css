@@ -282,14 +282,14 @@ body.calm section.held {
 body[data-mode="editor"] aside {top:8px;border-radius:999px}
 body[data-mode="editor"] aside.open {border-radius:32px}
 #pill .art {flex:none;background-position:center;background-size:cover;transition:width .34s cubic-bezier(.2,.8,.2,1),border-radius .3s}
-aside.open #pill {height:42px;padding-left:132px}
+aside.open #pill:hover {background:transparent}
 aside.open #pill .art {position:absolute;top:21px;left:15px;width:120px;border-radius:20px;box-shadow:0 6px 18px #0006,inset 0 0 0 1px #fff3}
-aside.open #pill b {margin-left:17px}
-body aside.open #player {padding:2px 18px 0 149px;text-align:left;display:flex;flex-direction:column;gap:8px}
+
+body aside.open #player {text-align:left}
 aside.open #player .track {width:100%;order:-1}
 aside.open #player .controls {margin:0;width:100%}
 aside.open #player .controls button {padding:6px}
-aside.open #timeline {margin:2px 0}
+
 [data-mode="island"] aside.open {zoom:var(--islandScale,1)}
 @media(max-width:325px){
  body[data-mode="editor"] aside.open #pill .art {width:30%;top:32px;left:10px}
@@ -316,3 +316,43 @@ section#vinyl:not(#music) {display:grid;place-items:center;justify-content:stret
 #appChoices button {text-align:left;overflow-wrap:anywhere;padding:12px}
 #appChoices small {display:block;opacity:.65;margin-top:3px}
 #appChoices button:hover {background:#ffffff26}
+
+/* The player rail and transport stay entirely to the right of the cover. */
+aside.open {--inset:150px}
+aside.open #pill {padding:0 20px 0 var(--inset);height:39px}
+aside.open #pill b {margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+aside.open #islandGauge {left:var(--inset);right:22px;width:auto;top:33px}
+body aside.open #player {position:absolute;inset:39px 18px 14px var(--inset);width:auto;padding:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:40px 23px 34px;gap:4px;align-items:center}
+aside.open #player .track {grid-row:1;align-self:center;line-height:16px}
+aside.open #player .controls {grid-row:3;gap:0;min-width:0}
+aside.open #player .controls button {padding:5px;width:30px;height:30px}
+#progressLine {grid-row:2;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center;color:#ddd;font:10px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+aside.open #timeline {position:static;inset:auto;grid-column:2;width:100%;min-width:0;margin:0;height:4px}
+#progressLine time {white-space:nowrap}
+[data-mode="island"] aside.open {width:340px;height:162px}
+@media(max-width:325px){
+ body[data-mode="editor"] aside.open {--inset:36%}
+ body[data-mode="editor"] aside.open #player {padding:0;right:12px}
+}
+#dockTop {height:0}
+#deskPrefs {display:block}
+#deskPrefs p {margin-top:12px}
+#desktopGrid {position:absolute;inset:0;pointer-events:none}
+#desktopGrid button {pointer-events:auto;position:absolute;z-index:2}
+.deskIcon {flex-direction:column;justify-content:flex-start;gap:5px;touch-action:none;padding:4px 2px;cursor:default}
+.deskIcon span:first-child {flex:none;width:var(--iconSize);height:var(--iconSize);display:grid;place-items:center;overflow:hidden;border-radius:28%;font-size:20px;transition:scale .18s ease,background .18s ease}
+.deskIcon img {width:100%;height:100%;object-fit:contain;pointer-events:none}
+.deskIcon span:last-child {width:100%;font-size:12px;line-height:15px;text-align:center;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 3px #000,0 1px 6px #000}
+[data-icons="Glass"] .deskIcon span:first-child {padding:calc(var(--iconSize)*.12);background:linear-gradient(145deg,#fff3,#ffffff03),color-mix(in srgb,var(--iconTint) 32%,#0a13253d);backdrop-filter:blur(16px);box-shadow:inset 0 0 0 1px #fff3,inset 0 1px #fff4,0 4px 12px #08091540}
+[data-icons="Solid"] .deskIcon span:first-child {padding:5px;background:var(--iconTint)}
+.deskIcon:focus-visible,.deskIcon:focus {background:#fff2;outline:1px solid #fff4}
+.deskIcon:hover span:first-child {scale:1.06}
+#desktopGrid .moving {cursor:grabbing;z-index:505}
+#deskPage {left:12px;bottom:18px;border-radius:22px;background:#141927dd}
+#iconMenu {width:min(360px,92vw)}
+#iconMenu b {display:block;overflow-wrap:anywhere;margin-bottom:16px}
+[data-dock="Glass"] nav {background:linear-gradient(155deg,#ffffff19,#ffffff02),color-mix(in srgb,var(--dockTint) 29%,#050a1b66);border-color:#ffffff47}
+[data-dock="Glass"] nav .dockExtra {background:color-mix(in srgb,var(--dockTint) 24%,#ffffff0d)}
+nav .addFirst {width:42px;height:42px;font-size:23px;background:#fff2}
+.cleanView :is(#desktopGrid,#unfold) {visibility:hidden}
+#engineBackground,#personalDock {width:100%;margin-bottom:10px}
