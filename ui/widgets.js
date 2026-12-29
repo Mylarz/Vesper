@@ -1,4 +1,5 @@
 function installWidgets() {
+  const galleryResting = () => typeof resting !== "undefined" && resting;
   if (mode !== "editor") return;
   const byId = new Map(),
     types = new Map(),
@@ -911,6 +912,251 @@ function installWidgets() {
     Personal: ["Notes", "Reminders"],
   }))
     for (const name of items) groups.set(name, group);
+  // Preserve the single-step stack action and animate its new geometry.
+  const stackOriginal = stackMenu;
+  stackMenu = function (el) {
+    stackOriginal(el);
+    for (const b of all("#editTools button")) {
+      const action = b.onclick;
+      b.onclick = () => {
+        const a = el.getBoundingClientRect();
+        action();
+        const c = el.getBoundingClientRect(),
+          k = Number(el.style.zoom) || 1;
+        if (!transparent && (a.x !== c.x || a.y !== c.y))
+          animateUI(
+            el,
+            [
+              {
+                translate: (a.x - c.x) / k + "px " + (a.y - c.y) / k + "px",
+                scale: "1.03",
+              },
+              { translate: "0 0", scale: "1" },
+            ],
+            350,
+          );
+      };
+    }
+  };
+  // A shadow root keeps the preview IDs out of desktop selectors.
+  const gallery = document.createElement("div");
+  gallery.className = "vPreview";
+  gallery.innerHTML =
+    '<div class="vStage" inert aria-hidden="true"></div><div class="vInfo"><b></b><span></span><div class="vSizes" role="group" aria-label="Preview size"></div><button class="vPlace"></button></div>';
+  toolbar.after(gallery);
+  const panel = $("dialog"),
+    cardsPage = $("#cards"),
+    stage = gallery.querySelector(".vStage");
+  const root = stage.attachShadow({ mode: "closed" }),
+    styles = document.createElement("style"),
+    sample = document.createElement("div");
+  styles.textContent =
+    $("style").textContent +
+    " #vSample{display:grid;place-items:center;position:absolute;inset:0} #vSample section{position:relative!important;inset:auto!important;zoom:1!important;transition:none!important;pointer-events:none!important;transform-origin:center}";
+  sample.id = "vSample";
+  root.append(styles, sample);
+  const title = gallery.querySelector("b"),
+    detail = gallery.querySelector("span");
+  const apply = gallery.querySelector(".vPlace"),
+    sizes = gallery.querySelector(".vSizes");
+  let source = null,
+    zoom = 1,
+    previewTimer = 0,
+    hoverTimer = 0;
+  const isLive = () => panel.open && !cardsPage.hidden && !document.hidden;
+  function fit() {
+    const node = sample.firstElementChild;
+    if (!node || !source || !stage.clientWidth) return;
+    const w = node.offsetWidth,
+      h = node.offsetHeight;
+    const ratio = Math.min(
+      1,
+      (stage.clientWidth - 18) / (w * 1.25),
+      (stage.clientHeight - 18) / (h * 1.25),
+    );
+    node.style.transform = "scale(" + ratio * zoom + ")";
+    detail.textContent =
+      Math.round(w * zoom) + " × " + Math.round(h * zoom) + " px";
+    const current = state.sizes[source.id] || 1;
+    const tooBig =
+      w * zoom > $("main").clientWidth + 1 ||
+      h * zoom > $("main").clientHeight + 1;
+    apply.disabled = tooBig || (!source.hidden && zoom === current);
+    apply.textContent = tooBig
+      ? "Too large"
+      : source.hidden
+        ? "Add widget"
+        : current === zoom
+          ? "On desktop"
+          : "Apply size";
+    for (const b of sizes.children)
+      b.setAttribute("aria-pressed", Number(b.value) === zoom);
+  }
+  for (const [label, value] of [
+    ["S", 0.75],
+    ["M", 1],
+    ["L", 1.25],
+  ]) {
+    const b = make(sizes, label, () => {
+      const before = zoom;
+      zoom = value;
+      fit();
+      if (before !== zoom)
+        animateUI(
+          sample,
+          [{ scale: String(before / zoom) }, { scale: "1" }],
+          220,
+        );
+    });
+    b.value = value;
+    b.setAttribute(
+      "aria-label",
+      ["Small", "Medium", "Large"][sizes.children.length - 1],
+    );
+  }
+  function drawPreview() {
+    clearTimeout(previewTimer);
+    if (!isLive() || !source) return;
+    if (source.hidden) {
+      for (const entry of ticks)
+        if (
+          entry.el === source &&
+          !entry.always &&
+          source.dataset.kind !== "Slideshow"
+        )
+          entry.fn();
+      for (const entry of visuals) if (entry.el === source) entry.fn();
+    }
+    const node = source.cloneNode(true);
+    node.hidden = false;
+    node.classList.remove("held", "shine");
+    sample.className = document.body.className;
+    sample.replaceChildren(node);
+    const list = source.querySelectorAll("canvas");
+    node.querySelectorAll("canvas").forEach((el, i) => {
+      const ctx = el.getContext("2d");
+      if (list[i].width && list[i].height) ctx.drawImage(list[i], 0, 0);
+      if (source.hidden && source.id === "snow") {
+        disk(ctx, 95, 71, 66, "#ceeaff3b");
+        ctx.save();
+        ctx.clip();
+        for (let j = 0; j < 4; j++) {
+          ctx.fillStyle = ["#a6d9fc", "#8baacc", "#446495", "#1f3554"][j];
+          ctx.beginPath();
+          ctx.moveTo(0, 150);
+          for (let x = 0; x < 190; x++)
+            ctx.lineTo(x, 76 + j * 13 + sin(0.056 * x + j) * 12);
+          ctx.lineTo(190, 150);
+          ctx.fill();
+        }
+        for (let j = 0; j < 80; j++)
+          disk(
+            ctx,
+            95 + 62 * sin(j * 31.7) + 4 * sin(t + j),
+            (j * 63.1 + t * 18) % 145,
+            1 + (j % 3) * 0.45,
+            "white",
+          );
+        ctx.restore();
+      }
+      if (source.hidden && source.id === "moon") {
+        const phase =
+          ((((Date.now() / 86400000 - 10962.76) / 29.53059) % 1) + 1) % 1;
+        disk(ctx, 48, 48, 46, "#10192f");
+        ctx.fillStyle = "#fff2ce";
+        for (let y = -45; y <= 45; y++) {
+          const r = Math.sqrt(2025 - y * y),
+            lim = r * cos(phase * TAU);
+          ctx.fillRect(48 + (phase < 0.5 ? lim : -r), 48 + y, r - lim, 1);
+        }
+        node.querySelector("span").textContent =
+          Math.round(50 * (1 - cos(phase * TAU))) + "% illuminated";
+      }
+    });
+    if (source.hidden && source.id === "world")
+      node.querySelector("div").textContent = ["London", "Tokyo", "New York"]
+        .map(
+          (n, i) =>
+            n +
+            "  " +
+            new Date().toLocaleTimeString("en-GB", {
+              timeZone: ["Europe/London", "Asia/Tokyo", "America/New_York"][i],
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+        )
+        .join("\n");
+    fit();
+    previewTimer = setTimeout(
+      drawPreview,
+      quiet() || state.paused || !list.length ? 1000 : 160,
+    );
+  }
+  function preview(button) {
+    clearTimeout(hoverTimer);
+    const next = button ? widgets[labels.indexOf(button.textContent)] : null;
+    gallery.hidden = !next;
+    if (!next) {
+      source = null;
+      clearTimeout(previewTimer);
+      sample.replaceChildren();
+      return;
+    }
+    if (source !== next) {
+      source = next;
+      title.textContent = button.textContent;
+      zoom = state.sizes[source.id] || 1;
+      animateUI(
+        sample,
+        [
+          { opacity: 0.3, translate: "0 4px" },
+          { opacity: 1, translate: "0 0" },
+        ],
+        180,
+      );
+    }
+    drawPreview();
+  }
+  function syncGallery() {
+    clearTimeout(hoverTimer);
+    clearTimeout(previewTimer);
+    if (!isLive()) return;
+    const visible = all("#toggles button:not([hidden])");
+    preview(
+      visible.find((b) => widgets[labels.indexOf(b.textContent)] === source) ||
+        visible[0],
+    );
+  }
+  for (const target of [cardsPage, panel])
+    new MutationObserver(syncGallery).observe(target, {
+      attributes: true,
+      attributeFilter: ["hidden", "open"],
+    });
+  document.addEventListener("visibilitychange", syncGallery);
+  new ResizeObserver(fit).observe(stage);
+  $("#toggles").addEventListener("pointerover", (e) => {
+    if (e.pointerType === "touch") return;
+    const b = e.target.closest("button");
+    if (!b) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => preview(b), 110);
+  });
+  $("#toggles").addEventListener("pointerout", () => clearTimeout(hoverTimer));
+  $("#toggles").addEventListener("focusin", (e) =>
+    preview(e.target.closest("button")),
+  );
+  apply.onclick = () => {
+    if (!source || apply.disabled) return;
+    const el = source;
+    remember();
+    state.sizes[el.id] = zoom;
+    state.hidden = state.hidden.filter((x) => x !== el.id);
+    refresh();
+    placeNew(el);
+    save();
+    fit();
+    animateClip();
+  };
   function filterCards() {
     let count = 0;
     for (const b of all("#toggles button")) {
@@ -926,6 +1172,7 @@ function installWidgets() {
       if (shown) count++;
     }
     $("#toggles").classList.toggle("vEmpty", !count);
+    syncGallery();
   }
   search.oninput = filter.onchange = filterCards;
   new MutationObserver(filterCards).observe($("#toggles"), { childList: true });
@@ -940,7 +1187,9 @@ function installWidgets() {
   $("#toggles").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    const el = widgets[labels.indexOf(b.textContent)];
+    placeNew(widgets[labels.indexOf(b.textContent)]);
+  });
+  function placeNew(el) {
     if (!el || el.hidden || state.positions[el.id]) return;
     const bounds = $("main").getBoundingClientRect(),
       r = el.getBoundingClientRect();
@@ -979,7 +1228,7 @@ function installWidgets() {
     state.layerOrder[el.id] = ++z;
     layout();
     save();
-  });
+  }
   for (const el of byId.values())
     obs.observe(el, { attributes: true, attributeFilter: ["hidden"] });
   setInterval(() => {
@@ -994,11 +1243,11 @@ function installWidgets() {
     setTimeout(
       () => {
         pending = false;
-        if (!state.paused && !blocked && !document.hidden)
+        if (!state.paused && !blocked && !galleryResting() && !document.hidden)
           for (const { el, fn } of visuals) if (!el.hidden) fn();
         schedule();
       },
-      state.paused || blocked ? 550 : Math.max(50, 1000 / limit()),
+      state.paused || blocked || galleryResting() ? 550 : Math.max(50, 1000 / limit()),
     );
   }
   document.addEventListener("visibilitychange", schedule);

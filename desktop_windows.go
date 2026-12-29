@@ -34,7 +34,18 @@ func info(h uintptr) monitor {
 	return m
 }
 
-var enumMon = syscall.NewCallback(func(h, dc, r uintptr, p *[]monitor) uintptr { *p = append(*p, info(h)); return 1 })
+func (r rect) valid() bool { return r.R > r.X && r.B > r.Y }
+func (r rect) covers(b rect) bool {
+	return b.valid() && r.X <= b.X && r.Y <= b.Y && r.R >= b.R && r.B >= b.B
+}
+
+var enumMon = syscall.NewCallback(func(h, dc, r uintptr, p *[]monitor) uintptr {
+	m := info(h)
+	if m.Bounds.valid() && m.Work.valid() {
+		*p = append(*p, m)
+	}
+	return 1
+})
 
 func screens() []monitor {
 	var list []monitor
@@ -75,19 +86,40 @@ func attach(h uintptr, m monitor) bool {
 	win("MapWindowPoints", 0, parent, uintptr(unsafe.Pointer(&b)), 2)
 	return win("SetWindowPos", h, 1, uintptr(b.X), uintptr(b.Y), uintptr(b.R-b.X), uintptr(b.B-b.Y), 0x70) != 0
 }
-func islandSize(h uintptr, m monitor, open bool, zoom, x float64) {
-	b := m.Work
-	scale := float64(win("GetDpiForWindow", h)) / 96 * max(.75, min(1.45, zoom))
-	w, height := 186., 41.
-	if open {
-		w, height = 340, 162
+func islandRect(b rect, dpi uintptr, open bool, zoom, x float64) rect {
+	if dpi == 0 {
+		dpi = 96
 	}
-	width := min(int32(w*scale), b.R-b.X)
+	scale := float64(dpi) / 96 * max(.75, min(1.45, zoom))
+	w, h := 186., 41.
+	if open {
+		w, h = 340, 162
+	}
+	width, height := min(b.R-b.X, int32(w*scale+.5)), min(b.B-b.Y, int32(h*scale+.5))
 	left := b.X + int32(float64(b.R-b.X)*max(0., min(x, 1.))) - width/2
-	win("SetWindowPos", h, ^uintptr(0), uintptr(max(b.X, min(b.R-width, left))), uintptr(b.Y), uintptr(width), uintptr(height*scale), 0x70)
-	region, _, _ := gdi.NewProc("CreateRoundRectRgn").Call(0, 0, uintptr(width+1), uintptr(height*scale+1), 24, 24)
-	if region != 0 && win("SetWindowRgn", h, region, 1) == 0 {
-		gdi.NewProc("DeleteObject").Call(region)
+	left = max(b.X, min(b.R-width, left))
+	return rect{left, b.Y, left + width, b.Y + height}
+}
+func islandSize(h uintptr, m monitor, open bool, zoom, x float64) {
+	if !m.Work.valid() {
+		return
+	}
+	for i := 0; i < 2; i++ {
+		dpi := win("GetDpiForWindow", h)
+		r := islandRect(m.Work, dpi, open, zoom, x)
+		if win("SetWindowPos", h, ^uintptr(0), uintptr(r.X), uintptr(r.Y), uintptr(r.R-r.X), uintptr(r.B-r.Y), 0x70) == 0 {
+			return
+		}
+		// The monitor transition can cause Windows to update the initial DPI.
+		if i == 0 && win("GetDpiForWindow", h) != dpi {
+			continue
+		}
+		radius := max(uintptr(18), dpi/4)
+		region, _, _ := gdi.NewProc("CreateRoundRectRgn").Call(0, 0, uintptr(r.R-r.X+1), uintptr(r.B-r.Y+1), radius, radius)
+		if region != 0 && win("SetWindowRgn", h, region, 1) == 0 {
+			gdi.NewProc("DeleteObject").Call(region)
+		}
+		return
 	}
 }
 func fullScreen(own uintptr) bool {
@@ -98,13 +130,16 @@ func fullScreen(own uintptr) bool {
 	var class [128]uint16
 	win("GetClassNameW", f, uintptr(unsafe.Pointer(&class)), 128)
 	switch syscall.UTF16ToString(class[:]) {
-	case "WorkerW", "Progman", "Shell_TrayWnd":
+	case "WorkerW", "Progman", "Shell_TrayWnd", "Shell_SecondaryTrayWnd":
 		return false
 	}
 	var r rect
-	win("GetWindowRect", f, uintptr(unsafe.Pointer(&r)))
+	if win("IsIconic", f) != 0 || win("GetClientRect", f, uintptr(unsafe.Pointer(&r))) == 0 || !r.valid() {
+		return false
+	}
+	win("MapWindowPoints", f, 0, uintptr(unsafe.Pointer(&r)), 2)
 	b := info(win("MonitorFromWindow", f, 2)).Bounds
-	return r.X <= b.X && r.Y <= b.Y && r.R >= b.R && r.B >= b.B
+	return r.covers(b)
 }
 
 type appWindow struct {
@@ -172,6 +207,7 @@ func autoEnabled() bool {
 }
 
 type systemInfo struct {
+	IdleMS                  uint32
 	Memory, Charge          uint32
 	CPU                     int
 	AC, Fullscreen, Overlay bool
@@ -192,6 +228,11 @@ func status(h uintptr) systemInfo {
 	power := [12]byte{255, 0, 255}
 	kernel.NewProc("GetSystemPowerStatus").Call(uintptr(unsafe.Pointer(&power)))
 	s := systemInfo{Memory: mem.Load, Charge: uint32(power[2]), AC: power[0] != 0, Fullscreen: fullScreen(h), Monitors: len(screens()), Startup: autoEnabled(), Overlay: overlay}
+	input := [2]uint32{8, 0}
+	if win("GetLastInputInfo", uintptr(unsafe.Pointer(&input))) != 0 {
+		now, _, _ := kernel.NewProc("GetTickCount").Call()
+		s.IdleMS = uint32(now) - input[1]
+	}
 	root := wide(filepath.VolumeName(os.Getenv("SystemRoot")) + `\`)
 	kernel.NewProc("GetDiskFreeSpaceExW").Call(uintptr(unsafe.Pointer(root)), uintptr(unsafe.Pointer(&s.Free)), uintptr(unsafe.Pointer(&s.Total)), 0)
 	var idle, priv, user uint64
@@ -205,8 +246,9 @@ func status(h uintptr) systemInfo {
 }
 
 type child struct {
-	cmd  *exec.Cmd
-	done chan struct{}
+	display monitor
+	cmd     *exec.Cmd
+	done    chan struct{}
 }
 
 var children = map[string]child{}
@@ -229,7 +271,8 @@ func layer(k string, index int, on bool) bool {
 		stopChild(k)
 		return true
 	}
-	if index < 0 || index >= len(screens()) {
+	ms := screens()
+	if index < 0 || index >= len(ms) {
 		return false
 	}
 	exe, err := os.Executable()
@@ -242,9 +285,17 @@ func layer(k string, index int, on bool) bool {
 		return false
 	}
 	done := make(chan struct{})
-	children[k] = child{cmd, done}
+	children[k] = child{cmd: cmd, done: done, display: ms[index]}
 	go func() { cmd.Wait(); close(done) }()
 	return true
+}
+func displayPresent(kind string, before monitor, now []monitor) bool {
+	for _, m := range now {
+		if before.Bounds == m.Bounds && (kind == "wallpaper" || before.Work == m.Work) {
+			return true
+		}
+	}
+	return false
 }
 func layers() map[string]bool {
 	active := map[string]bool{}
@@ -293,7 +344,11 @@ func overlayMode(h uintptr, active bool, index int) bool {
 		oldEx = win("GetWindowLongPtrW", h, ^uintptr(19))
 		win("SetWindowLongPtrW", h, ^uintptr(15), 0x90000000)
 		win("SetWindowLongPtrW", h, ^uintptr(19), 0x80)
-		win("SetWindowPos", h, 0, uintptr(b.X), uintptr(b.Y), uintptr(b.R-b.X), uintptr(b.B-b.Y), 0x60)
+		if win("SetWindowPos", h, 0, uintptr(b.X), uintptr(b.Y), uintptr(b.R-b.X), uintptr(b.B-b.Y), 0x60) == 0 {
+			overlay = true
+			overlayMode(h, false, 0)
+			return false
+		}
 	} else {
 		win("SetWindowRgn", h, 0, 1)
 		win("SetWindowLongPtrW", h, ^uintptr(15), oldStyle)
@@ -315,17 +370,26 @@ func clipWidgets(h uintptr, boxes [][5]float64) bool {
 	if region == 0 {
 		return false
 	}
+	used := false
 	for _, b := range boxes {
 		if b[2] <= b[0] || b[3] <= b[1] {
 			continue
 		}
 		part, _, _ := create.Call(uintptr(int(b[0])), uintptr(int(b[1])), uintptr(int(b[2])+1), uintptr(int(b[3])+1), uintptr(b[4]), uintptr(b[4]))
 		if part != 0 {
-			combine.Call(region, region, part, 2)
+			ok, _, _ := combine.Call(region, region, part, 2)
 			remove.Call(part)
+			if ok == 0 {
+				remove.Call(region)
+				return false
+			}
+			used = true
+		} else {
+			remove.Call(region)
+			return false
 		}
 	}
-	if win("SetWindowRgn", h, region, 1) == 0 {
+	if !used || win("SetWindowRgn", h, region, 1) == 0 {
 		remove.Call(region)
 		return false
 	}
@@ -347,7 +411,15 @@ type notify struct {
 	Balloon            uintptr
 }
 
+func shellPID() uint32 {
+	var pid uint32
+	if shell := win("GetShellWindow"); shell != 0 {
+		win("GetWindowThreadProcessId", shell, uintptr(unsafe.Pointer(&pid)))
+	}
+	return pid
+}
 func tray(h uintptr) func() {
+	explorer := shellPID()
 	var n notify
 	n.Size = uint32(unsafe.Sizeof(n))
 	n.Hwnd = h
@@ -365,15 +437,38 @@ func tray(h uintptr) func() {
 	restore := func() { overlayMode(h, false, 0); win("ShowWindow", h, 3); win("SetForegroundWindow", h) }
 	callback := syscall.NewCallback(func(hwnd, msg, a, b uintptr) uintptr {
 		// Exit clipped mode if Windows rearranges the work area or monitors.
-		if overlay && (msg == 0x7e || (msg == 0x1a && a == 0x2f)) {
+		if msg == 0x7e || (msg == 0x1a && a == 0x2f) {
 			win("PostMessageW", h, 0x8000+112, 0, 0)
 		}
-		if msg == 0x8000+112 && overlay {
-			restore()
+		if msg == 0x8000+112 {
+			if overlay {
+				if win("IsWindowVisible", h) == 0 || win("IsIconic", h) != 0 {
+					overlayMode(h, false, 0)
+					win("ShowWindow", h, 0)
+				} else {
+					restore()
+				}
+			}
+			ms := screens()
+			for name, c := range children {
+				if !displayPresent(name, c.display, ms) {
+					stopChild(name)
+				}
+			}
 			return 0
 		}
 		if msg == taskbar && taskbar != 0 {
-			call.Call(0, uintptr(unsafe.Pointer(&n)))
+			current := shellPID()
+			if explorer != 0 && current != explorer {
+				stopChild("wallpaper")
+			}
+			explorer = current
+			ok, _, _ := call.Call(0, uintptr(unsafe.Pointer(&n)))
+			if ok == 0 && win("IsWindowVisible", h) == 0 {
+				if modified, _, _ := call.Call(1, uintptr(unsafe.Pointer(&n))); modified == 0 {
+					restore()
+				}
+			}
 		}
 		if msg == uintptr(n.Message) {
 			if b == 0x202 {

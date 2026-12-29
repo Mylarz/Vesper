@@ -42,3 +42,9 @@ dialog button:disabled {
 .web #health {
   display: none;
 }
+#checkpoints {padding:12px 0;border-top:1px solid #fff2;margin-top:12px}
+#slotList,#slotList>div>span {display:block}
+#slotList>div {display:flex;align-items:center;gap:6px;margin-top:12px}
+#slotList>div>span {flex:1;font-size:13px}
+#slotList small {display:block;color:#bbc7db;font-size:11px;letter-spacing:0;font-weight:400;margin-top:3px}
+#replaceSlot {width:min(380px,92vw)}

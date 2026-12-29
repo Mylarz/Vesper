@@ -6,6 +6,7 @@ import (
 	"github.com/moutend/go-wca/pkg/wca"
 	"golang.org/x/sys/windows"
 	"runtime"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -15,7 +16,29 @@ import (
 var frames atomic.Pointer[spectrum]
 var captureStop chan struct{}
 
+var captureMu sync.Mutex
+
+func publishSpectrum(stop <-chan struct{}, value *spectrum) {
+	captureMu.Lock()
+	defer captureMu.Unlock()
+	if stop != nil && captureStop == stop {
+		frames.Store(value)
+	}
+}
+func initialized(err error) bool {
+	if err == nil {
+		return true
+	}
+	hr, ok := err.(*ole.OleError)
+	return ok && hr.Code() == 1 // S_FALSE, COM already initialized
+}
 func capture(on bool) {
+	captureMu.Lock()
+	defer captureMu.Unlock()
+	if on == (captureStop != nil) {
+		return
+	}
+
 	if captureStop != nil {
 		close(captureStop)
 		captureStop = nil
@@ -29,20 +52,54 @@ func capture(on bool) {
 func loopback(stop <-chan struct{}) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	if ole.CoInitializeEx(0, ole.COINIT_MULTITHREADED) != nil {
+	if !initialized(ole.CoInitializeEx(0, ole.COINIT_MULTITHREADED)) {
 		return
 	}
 	defer ole.CoUninitialize()
+	for {
+		select {
+		case <-stop:
+			return
+		default:
+		}
+		readEndpoint(stop)
+		publishSpectrum(stop, nil)
+		select {
+		case <-stop:
+			return
+		case <-time.After(1500 * time.Millisecond):
+		}
+	}
+}
+func deviceID(device *wca.IMMDevice) string {
+	var id *uint16
+	hr, _, _ := syscall.SyscallN(device.VTable().GetId, uintptr(unsafe.Pointer(device)), uintptr(unsafe.Pointer(&id)))
+	if hr != 0 || id == nil {
+		return ""
+	}
+	defer ole.CoTaskMemFree(uintptr(unsafe.Pointer(id)))
+	return windows.UTF16PtrToString(id)
+}
+func sameEndpoint(devices *wca.IMMDeviceEnumerator, id string) bool {
+	var device *wca.IMMDevice
+	if devices.GetDefaultAudioEndpoint(wca.ERender, wca.EMultimedia, &device) != nil || device == nil {
+		return false
+	}
+	defer device.Release()
+	return deviceID(device) == id
+}
+func readEndpoint(stop <-chan struct{}) {
 	var devices *wca.IMMDeviceEnumerator
-	if wca.CoCreateInstance(wca.CLSID_MMDeviceEnumerator, 0, 1, wca.IID_IMMDeviceEnumerator, &devices) != nil {
+	if wca.CoCreateInstance(wca.CLSID_MMDeviceEnumerator, 0, 1, wca.IID_IMMDeviceEnumerator, &devices) != nil || devices == nil {
 		return
 	}
 	defer devices.Release()
 	var device *wca.IMMDevice
-	if devices.GetDefaultAudioEndpoint(wca.ERender, wca.EMultimedia, &device) != nil {
+	if devices.GetDefaultAudioEndpoint(wca.ERender, wca.EMultimedia, &device) != nil || device == nil {
 		return
 	}
 	defer device.Release()
+	id := deviceID(device)
 	var audio *wca.IAudioClient
 	hr, _, _ := syscall.SyscallN(device.VTable().Activate, uintptr(unsafe.Pointer(device)), uintptr(unsafe.Pointer(wca.IID_IAudioClient)), 1, 0, uintptr(unsafe.Pointer(&audio)))
 	if hr != 0 || audio == nil {
@@ -50,7 +107,7 @@ func loopback(stop <-chan struct{}) {
 	}
 	defer audio.Release()
 	var f *wca.WAVEFORMATEX
-	if audio.GetMixFormat(&f) != nil {
+	if audio.GetMixFormat(&f) != nil || f == nil {
 		return
 	}
 	defer ole.CoTaskMemFree(uintptr(unsafe.Pointer(f)))
@@ -58,14 +115,16 @@ func loopback(stop <-chan struct{}) {
 	if tag == 65534 && f.CbSize >= 22 {
 		tag = *(*uint16)(unsafe.Add(unsafe.Pointer(f), 24))
 	}
-	if f.NChannels == 0 || f.WBitsPerSample != 32 || tag != 3 || f.NBlockAlign != 4*f.NChannels {
+	floating := tag == 3 && f.WBitsPerSample == 32
+	pcm16 := tag == 1 && f.WBitsPerSample == 16
+	if f.NChannels == 0 || f.NChannels > 64 || (!floating && !pcm16) || f.NBlockAlign != (f.WBitsPerSample/8)*f.NChannels {
 		return
 	}
 	if audio.Initialize(0, wca.AUDCLNT_STREAMFLAGS_LOOPBACK, 1000000, 0, f, nil) != nil {
 		return
 	}
 	var reader *wca.IAudioCaptureClient
-	if audio.GetService(wca.IID_IAudioCaptureClient, &reader) != nil {
+	if audio.GetService(wca.IID_IAudioCaptureClient, &reader) != nil || reader == nil {
 		return
 	}
 	defer reader.Release()
@@ -77,37 +136,52 @@ func loopback(stop <-chan struct{}) {
 	defer ticker.Stop()
 	var samples [1024]float64
 	cursor := 0
+	lastCheck := time.Now()
 	for {
 		select {
 		case <-stop:
 			return
 		case <-ticker.C:
 		}
+		if id != "" && time.Since(lastCheck) > 2*time.Second {
+			if !sameEndpoint(devices, id) {
+				return
+			}
+			lastCheck = time.Now()
+		}
 		received := false
 		for {
 			var n, flags uint32
 			var p *byte
 			if reader.GetNextPacketSize(&n) != nil {
-				frames.Store(nil)
 				return
 			}
 			if n == 0 {
 				break
 			}
 			if reader.GetBuffer(&p, &n, &flags, nil, nil) != nil {
-				frames.Store(nil)
 				return
 			}
 			channels := int(f.NChannels)
 			var data []float32
+			var pcm []int16
 			if p != nil && flags&2 == 0 {
-				data = unsafe.Slice((*float32)(unsafe.Pointer(p)), int(n)*channels)
+				if floating {
+					data = unsafe.Slice((*float32)(unsafe.Pointer(p)), int(n)*channels)
+				} else {
+					pcm = unsafe.Slice((*int16)(unsafe.Pointer(p)), int(n)*channels)
+				}
 			}
 			for i := 0; i < int(n); i++ {
 				v := 0.
 				if data != nil {
 					for j := 0; j < channels; j++ {
 						v += float64(data[i*channels+j])
+					}
+				}
+				if pcm != nil {
+					for j := 0; j < channels; j++ {
+						v += float64(pcm[i*channels+j]) / 32768
 					}
 				}
 				samples[cursor] = v / float64(channels)
@@ -123,13 +197,18 @@ func loopback(stop <-chan struct{}) {
 			var ordered [1024]float64
 			copy(ordered[:], samples[cursor:])
 			copy(ordered[1024-cursor:], samples[:cursor])
-			output = analyze(ordered)
+			for _, v := range ordered {
+				if v != 0 {
+					output = analyze(ordered)
+					break
+				}
+			}
 		}
 		select {
 		case <-stop:
 			return
 		default:
-			frames.Store(&output)
+			publishSpectrum(stop, &output)
 		}
 	}
 }
@@ -220,7 +299,7 @@ func art(meta *inspect) string {
 func mediaThread() {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	if ole.RoInitialize(1) != nil {
+	if !initialized(ole.RoInitialize(1)) {
 		return
 	}
 	defer windows.NewLazySystemDLL("combase.dll").NewProc("RoUninitialize").Call()
@@ -256,10 +335,12 @@ func mediaThread() {
 				music.Art = art(meta)
 			}
 			meta.Release()
+			var start int64
 			timeline := get[*inspect](session, 8)
 			if timeline != nil {
-				music.Duration = get[int64](timeline, 7) / 10000
-				music.Position = get[int64](timeline, 10) / 10000
+				start = get[int64](timeline, 6)
+				music.Duration = max(int64(0), (get[int64](timeline, 7)-start)/10000)
+				music.Position = min(music.Duration, max(int64(0), (get[int64](timeline, 10)-start)/10000))
 				timeline.Release()
 			}
 			playback := get[*inspect](session, 9)
@@ -270,7 +351,7 @@ func mediaThread() {
 			track.Store(&music)
 			if fraction >= 0 && fraction <= 1 && music.Duration > 0 {
 				var task *inspect
-				syscall.SyscallN(method(session, 24), uintptr(unsafe.Pointer(session)), uintptr(float64(music.Duration)*fraction*10000), uintptr(unsafe.Pointer(&task)))
+				syscall.SyscallN(method(session, 24), uintptr(unsafe.Pointer(session)), uintptr(start+int64(float64(music.Duration)*fraction*10000)), uintptr(unsafe.Pointer(&task)))
 				if task != nil {
 					task.Release()
 				}
@@ -285,12 +366,12 @@ func mediaThread() {
 // Query on the WebView STA. Endpoint access is independent of audio capture.
 func volume() int {
 	var devices *wca.IMMDeviceEnumerator
-	if wca.CoCreateInstance(wca.CLSID_MMDeviceEnumerator, 0, 1, wca.IID_IMMDeviceEnumerator, &devices) != nil {
+	if wca.CoCreateInstance(wca.CLSID_MMDeviceEnumerator, 0, 1, wca.IID_IMMDeviceEnumerator, &devices) != nil || devices == nil {
 		return -1
 	}
 	defer devices.Release()
 	var device *wca.IMMDevice
-	if devices.GetDefaultAudioEndpoint(wca.ERender, wca.EMultimedia, &device) != nil {
+	if devices.GetDefaultAudioEndpoint(wca.ERender, wca.EMultimedia, &device) != nil || device == nil {
 		return -1
 	}
 	defer device.Release()

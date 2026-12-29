@@ -45,6 +45,7 @@
 <article id="workspace">
 <div class="samples"><button data-act="standard">Aurora</button><button data-act="night">Midnight</button></div>
 <div id="ambientTools"><button id="ambientBtn">Desk clock · F6</button><label>12-hour time<input type="checkbox" data-pref="clock12"></label></div>
+<label>Midnight from 20:00 to 07:00<input type="checkbox" data-pref="schedule"></label>
 <p id="palette">Sky palette</p><div id="walls"></div>
 <div class="windows">
 <p>Desktop layers</p>
@@ -107,6 +108,7 @@
 <label class="windows">Show running windows in dock<input data-pref="running" type="checkbox"></label><div class="windows"><button data-act="recycle">Recycle Bin</button><button id="apps">Running windows</button></div>
 </article>
 <article id="power" hidden>
+<label>Pause motion after inactivity<select data-pref="restAfter"><option value="0">Never</option><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option></select></label>
 <label>Frame limit<select data-pref="fps"><option>15</option><option>24</option><option>30</option><option>60</option><option>120</option></select></label>
 <label>Rendering width<select data-pref="resolution"><option>960</option><option>1280</option><option>1920</option><option>2560</option></select></label>
 <label class="windows">Pause for fullscreen apps<input type="checkbox" data-pref="game"></label>
@@ -118,11 +120,13 @@
 <p id="stats"></p>
 <div id="health" class="windows">
 <small>RECOVERY</small><p id="meterReadout"></p><p id="emergency"></p>
+<details id="checkpoints" hidden><summary>Workspace backups</summary><p>Includes layouts, notes, location, preferences and dock pins. Stored locally. Excludes media files and Windows startup.</p><div id="slotList"></div><p role="status" id="slotStatus"></p></details>
 <p role="status" id="recoveryMessage"></p>
 <div><button id="sessionLoad">Previous session</button><button id="resetLoad">Before reset</button><button id="report">Save diagnostics</button><button id="factory">Reset settings</button></div>
 </div>
 </article>
 </dialog>
+<dialog id="replaceSlot" aria-label="Confirm backup change"><p></p><div><button id="slotNo">Cancel</button><button id="slotYes">Restore</button></div></dialog>
 <dialog id="confirmReset"><b>Reset Vesper settings?</b><p>This stops desktop layers and resets preferences, widgets, notes and reminders. A local recovery copy is kept. Pinned apps and Windows startup settings stay unchanged.</p><div><button id="keepLayout">Cancel</button><button id="resetNow">Reset settings</button></div></dialog>
 <dialog id="edit"><div id="editTools"></div></dialog>
 <dialog id="switcher"><div><b>Running windows</b><button id="dismiss">Close</button></div><div id="windows"></div></dialog>

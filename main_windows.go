@@ -1,8 +1,8 @@
 package main
 
 import (
-	"embed"
-	"fmt"
+	"crypto/rand"
+
 	"golang.org/x/sys/windows"
 	"log"
 	"time"
@@ -16,27 +16,6 @@ import (
 	"syscall"
 )
 
-//go:embed ui/*
-var files embed.FS
-
-func read(name string) string {
-	data, err := files.ReadFile("ui/" + name)
-	if err != nil {
-		panic(err)
-	}
-	return string(data)
-}
-
-func bundle(names string) string {
-	var out strings.Builder
-	for _, name := range strings.Fields(names) {
-		if b, err := files.ReadFile("ui/" + name); err == nil {
-			out.Write(b)
-			out.WriteByte('\n')
-		}
-	}
-	return out.String()
-}
 func main() {
 	runtime.LockOSThread()
 	dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "Vesper")
@@ -56,7 +35,11 @@ func main() {
 			defer windows.CloseHandle(mutex)
 		}
 	}
-	if f, e := os.OpenFile(filepath.Join(dir, mode+".log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600); e == nil {
+	logPath := filepath.Join(dir, mode+".log")
+	if info, e := os.Stat(logPath); e == nil && info.Size() > 1<<20 {
+		_ = os.Rename(logPath, logPath+".old")
+	}
+	if f, e := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600); e == nil {
 		defer f.Close()
 		log.SetOutput(f)
 	}
@@ -114,11 +97,21 @@ func main() {
 			islandSize(hwnd, mon, false, 1, .5)
 		}
 	}
+	token := rand.Text()
+	var bootstrap strings.Builder
 	bind := func(key string, f any) {
-		if err := w.Bind(key, f); err != nil {
+		bootstrap.WriteString(bridgeScript(key, token))
+		if err := w.Bind(key, guarded(token, f)); err != nil {
 			panic(err)
 		}
 	}
+	bind("rendererHealth", func(ok bool) {
+		if ok {
+			log.Print("Renderer ready")
+		} else {
+			log.Print("Renderer error. Restart Vesper in Safe Mode if needed.")
+		}
+	})
 	bind("loadLayout", func() string {
 		if safe {
 			return ""
@@ -181,6 +174,14 @@ func main() {
 	if mode != "wallpaper" && !safe {
 		go mediaThread()
 	}
+	launch := func(path string, args ...string) bool {
+		cmd := exec.Command(path, args...)
+		if cmd.Start() != nil {
+			return false
+		}
+		go cmd.Wait()
+		return true
+	}
 	bind("desktopAction", func(action string) bool {
 		root := os.Getenv("SystemRoot")
 		switch action {
@@ -192,7 +193,7 @@ func main() {
 			go cmd.Wait()
 			return true
 		case "recycle":
-			return exec.Command(filepath.Join(root, "explorer.exe"), "shell:RecycleBinFolder").Start() == nil
+			return launch(filepath.Join(root, "explorer.exe"), "shell:RecycleBinFolder")
 		case "mute", "louder", "quieter":
 			code := map[string]uintptr{"mute": 173, "louder": 175, "quieter": 174}[action]
 			key := user.NewProc("keybd_event")
@@ -201,10 +202,10 @@ func main() {
 		case "minimize":
 			user.NewProc("ShowWindowAsync").Call(hwnd, 6)
 		case "files":
-			return exec.Command(filepath.Join(root, "explorer.exe")).Start() == nil
+			return launch(filepath.Join(root, "explorer.exe"))
 		case "notes", "calc":
 			exe := map[string]string{"notes": "notepad.exe", "calc": "calc.exe"}[action]
-			return exec.Command(filepath.Join(root, "System32", exe)).Start() == nil
+			return launch(filepath.Join(root, "System32", exe))
 		case "prev", "play", "next":
 			code := map[string]uintptr{"next": 176, "prev": 177, "play": 179}[action]
 			key := user.NewProc("keybd_event")
@@ -215,9 +216,7 @@ func main() {
 		}
 		return true
 	})
-	html := strings.Replace(read("index.html"), "/*STYLE*/", bundle("style.css studio.css widgets.css visuals.css dock.css safety.css motion.css"), 1)
-	script := fmt.Sprintf("const mode=%q;\n", mode) + bundle("app.js studio.js widgets.js visuals.js dock.js safety.js atmosphere.js motion.js") + "\nboot();"
-	page := strings.Replace(html, "/*SCRIPT*/", script, 1)
+	var page string
 	if mode == "editor" {
 		bind("reloadEditor", func() {
 			capture(false)
@@ -225,6 +224,7 @@ func main() {
 			w.Dispatch(func() { w.SetHtml(page) })
 		})
 	}
+	page = renderPage(mode, bootstrap.String())
 	w.SetHtml(page)
 	w.Run()
 }

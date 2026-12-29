@@ -22,9 +22,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const maxDockPins = 24
-
-type dockPin struct{ ID, Path string }
 type dockEntry struct {
 	Key, Name string
 	Pinned    bool
@@ -364,7 +361,7 @@ func (d *dockState) show(owner, source uintptr, area [4]int32) bool {
 }
 func bindDock(bind func(string, any), hwnd uintptr, dir string) {
 	d := &dockState{path: filepath.Join(dir, "dock-pins.json")}
-	if b, e := os.ReadFile(d.path); e == nil && len(b) <= 2<<20 {
+	if b, e := readLimited(d.path, 2<<20); e == nil && len(b) <= 2<<20 {
 		var saved []dockPin
 		if json.Unmarshal(b, &saved) == nil {
 			for _, p := range saved {
@@ -377,6 +374,38 @@ func bindDock(bind func(string, any), hwnd uintptr, dir string) {
 			}
 		}
 	}
+	bind("workspaceList", func() [4]int64 {
+		var times [4]int64
+		for i := range times {
+			if w, ok := readWorkspace(dir, i, validDockPath); ok {
+				times[i] = w.Saved
+			}
+		}
+		return times
+	})
+	bind("workspaceSave", func(slot int, raw string) bool {
+		return slot > 0 && writeWorkspace(dir, slot, raw, d.pins, validDockPath)
+	})
+	bind("workspaceLoad", func(slot int, current string) bool {
+		if d.picker != nil {
+			return false
+		}
+		w, ok := readWorkspace(dir, slot, validDockPath)
+		if !ok || !writeWorkspace(dir, 0, current, d.pins, validDockPath) {
+			return false
+		}
+		old := d.pins
+		if !d.persist(w.Pins) {
+			return false
+		}
+		if save(filepath.Join(dir, "layout.json"), w.Layout) != nil {
+			_ = d.persist(old)
+			return false
+		}
+		stopChild("wallpaper")
+		stopChild("island")
+		return true
+	})
 	bind("dockSelect", func() bool {
 		if d.picker != nil {
 			return false

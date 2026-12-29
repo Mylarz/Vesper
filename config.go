@@ -8,17 +8,56 @@ import (
 	"path/filepath"
 )
 
+const maxLayout = 1 << 20
+
+type geometry struct {
+	Wall                       *int
+	Hidden                     []string
+	Positions                  map[string][]float64
+	Sizes, Opacity, LayerOrder map[string]float64
+}
+
+func (g geometry) sane() bool {
+	if g.Wall == nil || *g.Wall < 0 || *g.Wall > 2 || g.Hidden == nil || g.Positions == nil {
+		return false
+	}
+	for _, xy := range g.Positions {
+		if len(xy) != 2 {
+			return false
+		}
+	}
+	for _, z := range g.Sizes {
+		if z < .25 || z > 4 {
+			return false
+		}
+	}
+	return true
+}
 func valid(b []byte) bool {
 	var v struct {
-		Wall      *int
-		Hidden    []string
-		Positions map[string][]float64
+		geometry
+		Profiles                         map[string]geometry
+		WidgetCopies, Todos, Pins, Order []string
+		CardData                         map[string]map[string]json.RawMessage
+		Displays                         map[string]string
+		FPS, Resolution                  *float64
 	}
-	return len(b) <= 131072 && json.Unmarshal(b, &v) == nil && v.Wall != nil && *v.Wall >= 0 && *v.Wall < 3 && v.Hidden != nil && v.Positions != nil
+	if len(b) > maxLayout || json.Unmarshal(b, &v) != nil || !v.sane() || len(v.WidgetCopies) > 8 {
+		return false
+	}
+	if v.FPS != nil && (*v.FPS < 1 || *v.FPS > 240) || v.Resolution != nil && (*v.Resolution < 1 || *v.Resolution > 4096) {
+		return false
+	}
+	for _, g := range v.Profiles {
+		if !g.sane() {
+			return false
+		}
+	}
+	return true
 }
 func load(p string) string {
 	for _, f := range []string{p, p + ".bak"} {
-		if b, e := os.ReadFile(f); e == nil && valid(b) {
+		if b, e := readLimited(f, maxLayout); e == nil && valid(b) {
 			return string(b)
 		}
 	}

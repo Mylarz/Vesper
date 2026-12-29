@@ -4,6 +4,7 @@ const $ = (s) => document.querySelector(s),
 const native = typeof window.desktopAction === "function";
 const names = ["Borealis", "Afterglow", "Glacier"];
 const state = {
+  restAfter:0,schedule:false,
   tempo:"Balanced", fadeScenes:true, clock12:false,
   atmosphere: "Off",
   density: 48,
@@ -287,6 +288,9 @@ function migrate(saved) {
   }
   if (!Array.isArray(saved.todos)) saved.todos = [];
   if (!saved.profiles) saved.profiles = {};
+  for(const k of ["order","pins","widgetCopies","playlist"])if(k in saved&&!Array.isArray(saved[k]))delete saved[k];
+  for(const k of ["opacity","sizes","layerOrder","cardData","displays"])if(k in saved&&(!saved[k]||typeof saved[k]!=="object"||Array.isArray(saved[k])))delete saved[k];
+  delete saved.__proto__;
   Object.assign(state, saved);
 }
 function layout() {
@@ -632,7 +636,7 @@ function signal() {
   m.clearRect(0, 0, 300, 108);
   const blink =
     Date.now() - lastPointer > 45000 || (!state.paused && t % 4 < 0.13);
-  for (let y = -10; y <= 10; y++)
+  if(!$("#signal").hidden && state.faceStyle==="Face") for (let y = -10; y <= 10; y++)
     for (let x = -10; x <= 10; x++) {
       if (x * x + y * y > 112) continue;
       const dx = Math.abs(x - gaze) - 4;
@@ -659,7 +663,7 @@ function signal() {
   energy = 0;
   const wave = $("#wave").getContext("2d");
   wave.clearRect(0, 0, 600, 180);
-  if (state.night) {
+  if (state.night && !$("#music").hidden) {
     const grad = wave.createLinearGradient(0, 0, 0, 180);
     grad.addColorStop(0, "white");
     grad.addColorStop(0.72, "#b9c9ff");
@@ -865,7 +869,7 @@ function frame(now) {
   if (
     mode !== "island" &&
     !document.hidden &&
-    !blocked &&
+    !blocked && !resting &&
     now - last >= 1000 / limit() - 0.7 &&
     (!state.paused || !audio.paused)
   ) {
@@ -879,7 +883,7 @@ function frame(now) {
     renderFrames++;renderTime+=performance.now()-startRender;
   }
   if (mode !== "island") {
-    if (blocked || document.hidden || (state.paused && audio.paused))
+    if (blocked || resting || document.hidden || (state.paused && audio.paused))
       setTimeout(() => requestAnimationFrame(frame), 200);
     else requestAnimationFrame(frame);
   }

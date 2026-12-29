@@ -399,7 +399,7 @@ function installVisuals() {
   }
   let since=Date.now(), rotationKey="";
   function advance(){
-    if(!state.rotation||state.paused||state.effect<0||blocked||Date.now()-since<state.rotation*1000)return;
+    if(resting||!state.rotation||state.paused||state.effect<0||blocked||Date.now()-since<state.rotation*1000)return;
     const pool=cleaned().length?cleaned():scenes.map((_,i)=>i);
     state.effect=pool[(pool.indexOf(state.effect)+1)%pool.length];
     since=Date.now();refresh();save()

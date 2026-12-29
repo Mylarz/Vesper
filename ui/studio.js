@@ -160,7 +160,7 @@ function applyPrefs() {
   );
   syncCapture();
   movie.hidden = !(backgroundURL && !localImage && state.effect === -1);
-  if (externalDesktop() || movie.hidden || state.paused || blocked) movie.pause();
+  if (externalDesktop() || resting || movie.hidden || state.paused || blocked) movie.pause();
   else movie.play().catch(() => toast("Video unavailable"));
   sky.hidden = !movie.hidden;
 }
@@ -211,9 +211,10 @@ function initStudio() {
           paint();
           companion();
         }
-        save();
+        if(el.type!=="range")save();
       }),
   );
+  for(const el of fields)if(el.type==="range")el.addEventListener("change",save);
   $("#undo").onclick = () => historyStep(back, forward);
   $("#redo").onclick = () => historyStep(forward, back);
   widgets.forEach((el) => {
@@ -403,6 +404,7 @@ function initTools() {
     target = $("#reminder input");
   memo.value = state.memo || "";
   target.value = state.target || "";
+  memo.oninput = () => {state.memo=memo.value;};
   memo.onchange = () => {
     state.memo = memo.value;
     save();
@@ -515,7 +517,7 @@ function islandMessage(text) {
 function syncCapture() {
   if (!window.listenSystem || mode === "island") return;
   const active =
-    state.loopback && !state.paused && !blocked && !document.hidden;
+    state.loopback && !resting && !state.paused && !blocked && !document.hidden;
   if (streaming === active) return;
   streaming = active;
   bands = null;
@@ -554,7 +556,8 @@ function initWindows() {
   async function poll() {
     if (!window.systemStatus) return;
     const s = await window.systemStatus();
-    if (mode === "editor") refreshWindows();
+    if(Number.isFinite(s.IdleMS)){lastInteraction=Date.now()-s.IdleMS;updateIdle()}
+    if (mode === "editor" && !document.hidden && !s.Fullscreen) refreshWindows();
     if (s.Charge <= 100 && oldPower !== null && oldPower !== s.AC)
       islandMessage(s.AC ? "Charging" : s.Charge + "%");
     oldPower = s.AC;
@@ -563,7 +566,7 @@ function initWindows() {
     motionPrefs();
     syncCapture();
     if (!movie.hidden) {
-      if (externalDesktop() || blocked || state.paused) movie.pause();
+      if (externalDesktop() || resting || blocked || state.paused) movie.pause();
       else if (movie.paused) movie.play().catch(() => {});
     }
     for (const [id, value] of [
@@ -721,7 +724,7 @@ function updateOverlay(on) {
   if(!on) externalActive=false;
   document.body.classList.toggle("externalDesktop",on && externalActive);
   if(on && externalActive) movie.pause();
-  else if(!movie.hidden && !blocked && !state.paused)movie.play().catch(()=>{});
+  else if(!movie.hidden && !resting && !blocked && !state.paused)movie.play().catch(()=>{});
   transparent = on;
   $("#overlay").textContent = on ? "Return to editor" : "Show desktop widgets";
   lastBoxes = "";

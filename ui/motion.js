@@ -5,7 +5,7 @@ let lastScene = "",
 const pace = () =>
   state.tempo === "Quick" ? 0.64 : state.tempo === "Relaxed" ? 1.4 : 1;
 const quiet = () =>
-  state.reduced || osQuiet.matches || eco || blocked || document.hidden;
+  resting || state.reduced || osQuiet.matches || eco || blocked || document.hidden;
 function motionPrefs() {
   document.body.style.setProperty("--pace", String(pace()));
   document.body.classList.toggle("calm", quiet());
