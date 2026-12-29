@@ -5,7 +5,7 @@ function installDock() {
     manager = document.createElement("div");
   manager.id = "dockManager";
   manager.innerHTML =
-    '<div class="dockHead"><b>My applications</b><button type="button" id="dockAdd">＋ Pin app</button></div><p id="dockNotice" role="status">Choose an application on a local drive. Right-click a dock icon for its windows.</p><div id="dockPins"></div><label>Window previews<input type="checkbox" id="dockLive"></label>';
+    '<div class="dockHead"><b>My applications</b><button type="button" id="dockAdd">＋ Pin app</button></div><p id="dockNotice" role="status">Choose an application on a local drive. Use the same folder name to group pins. Right-click a dock icon for its windows.</p><div id="dockPins"></div><label>Window previews<input type="checkbox" id="dockLive"></label>';
   controls.append(manager);
   const panel = document.createElement("dialog");
   panel.id = "dockPanel";
@@ -98,9 +98,44 @@ function installDock() {
       notice.textContent = step ? "Pin order saved." : "Application unpinned.";
     await refreshWindows();
   }
+  if (
+    !state.folders ||
+    typeof state.folders !== "object" ||
+    Array.isArray(state.folders)
+  )
+    state.folders = {};
+  const folderName = (item) =>
+    typeof state.folders[item.Key] === "string"
+      ? state.folders[item.Key].trim().slice(0, 20)
+      : "";
+  function groupedRows() {
+    const folders = new Map(),
+      output = [];
+    for (const item of rows) {
+      const name = item.Pinned && folderName(item);
+      if (!name) {
+        output.push(item);
+        continue;
+      }
+      const key = name.toLocaleLowerCase();
+      if (!folders.has(key)) {
+        const folder = { Name: name, Members: [], Windows: [] };
+        output.push(folder);
+        folders.set(key, folder);
+      }
+      const folder = folders.get(key);
+      folder.Members.push(item);
+      folder.Windows.push(...item.Windows);
+    }
+    return output;
+  }
+  let pinsKey = "";
   function pinList() {
-    pins.replaceChildren();
     const saved = rows.filter((x) => x.Pinned);
+    const signature = JSON.stringify(saved.map((x) => [x.Key, x.Name]));
+    if (signature === pinsKey) return;
+    pinsKey = signature;
+    pins.replaceChildren();
     saved.forEach((item, i) => {
       const row = document.createElement("div"),
         name = document.createElement("span");
@@ -118,6 +153,30 @@ function installDock() {
         b.title = description;
         b.disabled = step !== 0 && (i + step < 0 || i + step >= saved.length);
       }
+      const folder = document.createElement("input");
+      folder.type = "text";
+      folder.placeholder = "Folder";
+      folder.maxLength = 20;
+      folder.setAttribute("aria-label", "Folder for " + item.Name);
+      folder.value = folderName(item);
+      folder.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          folder.blur();
+        }
+      };
+      folder.onchange = () => {
+        const value = folder.value.trim();
+        folder.value = value;
+        if (value) state.folders[item.Key] = value;
+        else delete state.folders[item.Key];
+        save();
+        render();
+        notice.textContent = value
+          ? "Grouped in " + value + ". Use the same name for other apps."
+          : "Removed from folder.";
+      };
+      row.append(folder);
       pins.append(row);
     });
   }
@@ -153,7 +212,7 @@ function installDock() {
     if (panel.open) panel.close();
     if (!(await window.focusApp(w.ID))) toast("Window unavailable");
   }
-  function open(item) {
+  function open(item, folder = null) {
     if (panel.open) panel.close();
     stopPreview();
     const list = panel.querySelector(".dockWindows"),
@@ -162,13 +221,17 @@ function installDock() {
     actions.replaceChildren();
     panel.querySelector("b").textContent = item
       ? item.Name
-      : "Dock applications";
+      : folder?.Name || "Dock applications";
     const showPreview =
       !!item?.Windows.length && live.checked && innerHeight >= 450;
     stage.hidden = !showPreview;
     if (item) {
       for (const w of item.Windows) {
-        const b = make(list, w.Title, () => focus(w));
+        const b = make(
+          list,
+          w.Title + (w.Minimized ? " · Minimized" : ""),
+          () => focus(w),
+        );
         b.onpointerenter = b.onfocus = () => show(w);
       }
       if (item.Pinned) {
@@ -181,7 +244,7 @@ function installDock() {
         });
       }
     } else {
-      for (const group of rows) {
+      for (const group of folder?.Members || rows) {
         const b = make(
           list,
           group.Name +
@@ -198,6 +261,7 @@ function installDock() {
     if (showPreview) show(item.Windows[0]);
   }
   function pick(item) {
+    if (item.Members) return open(null, item);
     if (item.Windows.length > 1) return open(item);
     if (item.Windows.length === 1) return focus(item.Windows[0]);
     return launch(item);
@@ -208,7 +272,7 @@ function installDock() {
       0,
       Math.min(16, Math.floor((innerWidth - 44) / 58) - visible),
     );
-    const key = JSON.stringify([rows, limit]);
+    const key = JSON.stringify([rows, limit, state.folders]);
     if (fingerprint === key) return;
     fingerprint = key;
     pinList();
@@ -234,8 +298,9 @@ function installDock() {
     else if ($("#engineStatus").textContent.startsWith("Waiting"))
       $("#engineStatus").textContent = engine.Name + " pinned.";
     all("nav .dockExtra").forEach((el) => el.remove());
-    const more = rows.length > limit;
-    const shown = rows.slice(0, Math.max(0, limit - (more ? 1 : 0)));
+    const grouped = groupedRows();
+    const more = grouped.length > limit;
+    const shown = grouped.slice(0, Math.max(0, limit - (more ? 1 : 0)));
     for (const item of shown) {
       const b = make(nav, "", () => pick(item));
       b.className = "dockExtra";
@@ -243,9 +308,20 @@ function installDock() {
       b.setAttribute("aria-label", item.Name);
       b.oncontextmenu = (e) => {
         e.preventDefault();
-        open(item);
+        item.Members ? open(null, item) : open(item);
       };
-      picture(b, item);
+      b.classList.toggle(
+        "minimized",
+        item.Windows.length > 0 && item.Windows.every((w) => w.Minimized),
+      );
+      if (item.Members) {
+        b.classList.add("dockFolder");
+        const grid = document.createElement("span");
+        grid.className = "folderGrid";
+        for (const member of item.Members.slice(0, 4).reverse())
+          picture(grid, member);
+        b.append(grid);
+      } else picture(b, item);
       if (item.Windows.length > 1) {
         const badge = document.createElement("small");
         badge.textContent = item.Windows.length;

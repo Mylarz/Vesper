@@ -35,6 +35,7 @@
 <section id="tape"><small>CASSETTE &nbsp; / &nbsp; A</small><button aria-label="Play or pause" data-act="play"><i></i><i></i></button><span>System audio</span></section>
 </main>
 <aside>
+<div id="islandGauge" aria-hidden="true"><i></i></div>
 <button id="pill" data-act="island" aria-expanded="false"><span class="art"></span><b></b><span class="eq">ııııı</span></button>
 <div id="player"><input type="range" min="0" max="1000" value="0" id="timeline" aria-label="Track position" hidden><div class="track"><b>System audio</b><span>Windows media</span></div><div class="controls"></div></div>
 </aside>
@@ -93,6 +94,7 @@
 </article>
 <article id="control" hidden>
 <p>Island</p>
+<label class="windows">Volume and power alerts<input type="checkbox" data-pref="islandAlerts"></label>
 <label>Finish<select data-pref="finish"><option>Obsidian</option><option>Silver</option><option>Glass</option><option>Aurora</option><option>Album</option></select></label>
 <label>Size<input type="range" min="0.75" max="1.45" step="0.05" data-pref="zoom"></label>
 <label>Horizontal position<input type="range" min="0" max="1" step=".01" data-pref="anchor"></label>

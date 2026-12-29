@@ -485,7 +485,7 @@ function artwork(src) {
   if (src) document.body.style.setProperty("--album", "url(" + src + ")");
 }
 async function updateMedia() {
-  if (!window.mediaInfo || list.length) return;
+  if (!window.mediaInfo || list.length || document.hidden) return;
   meta = await window.mediaInfo();
   if (list.length) return;
   artwork(meta?.Art || "");
@@ -501,7 +501,14 @@ async function updateMedia() {
   seek.hidden = !(meta?.Duration > 0);
   if (!seek.hidden) seek.value = (1000 * meta.Position) / meta.Duration;
 }
-function islandMessage(text) {
+let gaugeTimeout;
+function islandMessage(text,amount) {
+  if(!state.islandAlerts || mode==="wallpaper" || blocked || resting)return;
+  const gauge=$("#islandGauge");
+  clearTimeout(gaugeTimeout);
+  gauge.classList.toggle("showGauge",Number.isFinite(amount));
+  gauge.firstElementChild.style.transform="scaleX("+Math.max(0,Math.min(1,(amount||0)/100))+")";
+  gaugeTimeout=setTimeout(()=>gauge.classList.remove("showGauge"),1800);
   const b = $("#pill b");
   b.textContent = text;
   pulseMessage(b);
@@ -530,10 +537,10 @@ function initWindows() {
     oldPower = null;
   if (window.systemVolume)
     setInterval(async () => {
-      if (document.hidden) return;
+      if (document.hidden || !state.islandAlerts || resting || blocked) return;
       const v = await window.systemVolume();
       if (v >= 0 && oldVolume >= 0 && v !== oldVolume)
-        islandMessage(v ? "Vol " + v + "%" : "Muted");
+        islandMessage(v ? "Vol " + v + "%" : "Muted",v);
       oldVolume = v;
     }, 1200);
 
@@ -557,9 +564,9 @@ function initWindows() {
     if (!window.systemStatus) return;
     const s = await window.systemStatus();
     if(Number.isFinite(s.IdleMS)){lastInteraction=Date.now()-s.IdleMS;updateIdle()}
-    if (mode === "editor" && !document.hidden && !s.Fullscreen) refreshWindows();
+    if (mode === "editor" && !document.hidden && !s.Fullscreen && !resting) refreshWindows();
     if (s.Charge <= 100 && oldPower !== null && oldPower !== s.AC)
-      islandMessage(s.AC ? "Charging" : s.Charge + "%");
+      islandMessage(s.AC ? "Charging" : s.Charge + "%",s.Charge);
     oldPower = s.AC;
     eco = state.batterySaver && !s.AC;
     blocked = state.game && s.Fullscreen;

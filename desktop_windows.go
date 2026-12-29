@@ -143,8 +143,9 @@ func fullScreen(own uintptr) bool {
 }
 
 type appWindow struct {
-	ID    uintptr
-	Title string
+	Minimized bool
+	ID        uintptr
+	Title     string
 }
 
 var enumApps = syscall.NewCallback(func(h uintptr, list *[]appWindow) uintptr {
@@ -155,7 +156,7 @@ var enumApps = syscall.NewCallback(func(h uintptr, list *[]appWindow) uintptr {
 	if win("GetWindowTextW", h, uintptr(unsafe.Pointer(&text)), 256) > 0 {
 		title := syscall.UTF16ToString(text[:])
 		if title != "Vesper" && title != "Program Manager" {
-			*list = append(*list, appWindow{h, title})
+			*list = append(*list, appWindow{ID: h, Title: title, Minimized: win("IsIconic", h) != 0})
 		}
 	}
 	return 1

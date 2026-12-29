@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s),
 const native = typeof window.desktopAction === "function";
 const names = ["Borealis", "Afterglow", "Glacier"];
 const state = {
-  restAfter:0,schedule:false,
+  islandAlerts:true,restAfter:0,schedule:false,
   tempo:"Balanced", fadeScenes:true, clock12:false,
   atmosphere: "Off",
   density: 48,
@@ -185,7 +185,7 @@ function placeIsland() {
     return;
   }
   const el = $("aside");
-  el.style.setProperty("--zoom", state.zoom);
+  el.style.setProperty("--zoom", Math.min(state.zoom,innerWidth/(el.classList.contains("open")?Math.min(340,innerWidth*.95):186)));
   const edge = Math.min(
     innerWidth / 2,
     ((el.classList.contains("open") ? 340 : 186) * state.zoom) / 2,

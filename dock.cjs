@@ -26,8 +26,8 @@ const fs = require("node:fs");
         Key: "g",
         Name: "Browser",
         Windows: [
-          { Title: "First", ID: 541 },
-          { Title: "Second", ID: 542 },
+          { Title: "First", ID: 541, Minimized: true },
+          { Title: "Second", ID: 542, Minimized: true },
         ],
         Pinned: false,
       };
@@ -75,6 +75,25 @@ const fs = require("node:fs");
     await p.locator("#pages button").filter({ hasText: "Dock" }).click();
     await p.click("#dockAdd");
     await p.waitForSelector('[aria-label="Move up Studio"]');
+    for (const app of ["Editor", "Studio"]) {
+      const folder = p.getByLabel("Folder for " + app, { exact: true });
+      await folder.fill("Tools");
+      await folder.press("Enter");
+    }
+    assert.equal(await p.locator("nav .dockFolder img").count(), 2);
+    await p.keyboard.press("Escape");
+    await p.click("nav .dockFolder");
+    await p
+      .locator(".dockWindows button")
+      .filter({ hasText: "Studio" })
+      .click();
+    assert.equal(await p.evaluate(() => window.launched), "beta");
+    await p.keyboard.press("F2");
+    for (const app of ["Editor", "Studio"]) {
+      const folder = p.getByLabel("Folder for " + app, { exact: true });
+      await folder.fill("");
+      await folder.press("Enter");
+    }
     await p.click('[aria-label="Move up Studio"]');
     await p.waitForFunction(
       () =>
@@ -88,6 +107,7 @@ const fs = require("node:fs");
     await p.check("#dockLive");
     await p.check('[data-pref="running"]');
     await p.keyboard.press("Escape");
+    await p.waitForSelector('nav .minimized[aria-label="Browser"]');
     await p.click('nav [aria-label="Browser"]');
     await p.waitForFunction(() => window.previewed === 541);
     assert.equal(await p.textContent("nav .running small"), "2");

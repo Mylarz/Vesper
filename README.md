@@ -7,6 +7,16 @@ Private Windows 11 x64 desktop beta. Built with Go and WebView2. Requires the Mi
 
 For a first test, extract the portable ZIP and run Vesper.exe as your normal user. Leave startup off. The portable and installed versions share local settings. The installer targets %LOCALAPPDATA%/Programs/Vesper and adds Start menu shortcuts. Vesper leaves Explorer, the taskbar and your saved wallpaper in place.
 
+## Private validation build
+
+The portable ZIP includes Windows-Check.ps1. Close Vesper first, extract the archive to a local folder and open a regular Windows PowerShell terminal there. Run .\Windows-Check.ps1 if your script policy permits. It starts the adjacent executable with --safe and a temporary local profile. It checks startup, WebView2, the renderer, duplicate-instance protection, the taskbar window, the startup registry value and shutdown. It keeps logs after a failure. The check does not exercise overlays, installation or updates.
+
+Use F2 and Widgets to preview a card by hovering or focusing its name. Choose S, M or L and apply. Direct clicks on names toggle visibility. Ctrl+Z reverses sizing and placement changes.
+
+In Dock & island, give multiple pins the same folder name. Press Enter to save. Clear the field to remove a pin from the folder. The running indicator becomes a dash when all matching windows are minimized. Volume and power alerts have a switch.
+
+Workspace offers automatic Midnight from 20:00 until 07:00 local time. Under Performance, choose a pause after 1, 5 or 15 minutes without input. Both features default to off. Windows supplies elapsed idle time. Vesper does not record keys. Local media playback or an active Windows session in the editor keeps motion running.
+
 ## Start
 
 Use the per-user installer or run Vesper.exe directly. Exit any existing instance first. F2 opens the control center. Use the Vesper menu at the top left or the dock sliders as alternatives.
@@ -27,7 +37,7 @@ Optional playlist controls require pinning the genuine wallpaper32.exe or wallpa
 
 ## Library
 
-The Windows catalog includes 51 widget types. The browser preview includes 47. Right-click a supported widget to duplicate it. Thirty types support duplication with eight extra instances across the layout. Alarms are visual and require Vesper to stay open. The scene picker includes 36 generated scenes. Windows output analysis expects a float32 mix format.
+The Windows catalog includes 51 widget types. The browser preview includes 47. Right-click a supported widget to duplicate it. Thirty types support duplication with eight extra instances across the layout. Alarms are visual and require Vesper to stay open. The scene picker includes 36 generated scenes. Windows output analysis supports float32 and PCM16 mix formats. The audio helper retries after device changes.
 
 Use Pin app to choose up to 24 local EXE files. Right-click a dock icon for grouped windows. Enable Window previews to use DWM thumbnails. Save and load widget layouts by display in Workspace. Each desktop layer uses one display at a time.
 
@@ -57,6 +67,8 @@ Save frame exports the rendered wallpaper without widgets, at the current render
 
 ## Recovery
 
+Under Performance, Workspace backups offers three local slots. A restore saves the prior configuration under Before restore. Backups include notes, selected weather location, settings, widgets and local app paths in plain JSON inside %LOCALAPPDATA%/Vesper. Keep them private. Startup, exported PNGs and session media are excluded. A restore stops the island and wallpaper helpers. If a pinned drive is missing, reconnect it before restoring. These local copies share the same disk as the app data.
+
 Use the tray to return to the editor or quit. Check Performance for emergency shortcut availability. Ctrl+Alt+Shift+F10 requests exit and forces Vesper to close after 2.5 seconds if still running. If registration fails and the tray stops responding, end Vesper in Task Manager.
 
 Start Vesper Safe Mode or run Vesper.exe --safe after quitting. Recovery starts with a clean layout, separate browser data and desktop layers disabled. Two consecutive unclean exits with no more than 180 seconds between launch attempts trigger recovery on the third start. Quit cleanly and restart to retry normal mode.
@@ -73,15 +85,16 @@ Use Go 1.25.5 or newer, Python 3, Node with Playwright, Chromium and NSIS 3 on W
 go install github.com/akavel/rsrc@v0.10.2
 go run ./tools/icon
 rsrc -arch amd64 -ico Vesper.ico -o icon_windows_amd64.syso
-go test ./...
+$env:VESPER_TEST_HTML = New-Item -ItemType Directory -Force (Join-Path $env:TEMP 'VesperTests') | Select-Object -ExpandProperty FullName
+go test -count=1 ./...
 go vet ./...
 python preview.py
-foreach ($suite in 'smoke','bridge','widgets','dock','visuals','safety','atmosphere','motion') {
+foreach ($suite in 'smoke','bridge','widgets','dock','visuals','safety','atmosphere','motion','gallery','release') {
     node "$suite.cjs"
     if ($LASTEXITCODE) { throw "$suite failed" }
 }
 go build -trimpath -ldflags="-H windowsgui -s -w" -o Vesper.exe .
-makensis setup.nsi
+makensis -WX setup.nsi
 ```
 
 ## Windows acceptance checklist
@@ -96,4 +109,4 @@ Browser tests simulate Windows calls and weather. Native Windows tests and bench
 
 ## Open work
 
-Concurrent per-display wallpapers, persistent media imports, taskbar hiding, dock folders, custom icon packs, notification badges, Bluetooth, brightness, microphone events and advanced GPU and network telemetry remain open. The renderer uses Canvas 2D and WebView2. Frame limits are targets. Builds are unsigned. Updates use a replacement NSIS installer. A custom wizard and online updates remain open.
+Concurrent per-display wallpapers, persistent media imports, taskbar hiding, custom icon packs, notification badges, Bluetooth, brightness, microphone events and advanced GPU and network telemetry remain open. The renderer uses Canvas 2D and WebView2. Frame limits are targets. Builds are unsigned. Updates use a replacement NSIS installer. A custom wizard and online updates remain open.
