@@ -137,6 +137,7 @@ function editor(el) {
 function applyPrefs() {
   const b = document.body;
   b.dataset.mode = mode;
+  motionPrefs();
   b.dataset.finish = state.finish;
   b.dataset.bar = state.bar;
   b.dataset.dock = state.dockFinish;
@@ -501,6 +502,7 @@ async function updateMedia() {
 function islandMessage(text) {
   const b = $("#pill b");
   b.textContent = text;
+  pulseMessage(b);
   b.style.color = state.accent;
   b.dataset.until = Date.now() + 1800;
   setTimeout(() => {
@@ -558,6 +560,7 @@ function initWindows() {
     oldPower = s.AC;
     eco = state.batterySaver && !s.AC;
     blocked = state.game && s.Fullscreen;
+    motionPrefs();
     syncCapture();
     if (!movie.hidden) {
       if (externalDesktop() || blocked || state.paused) movie.pause();
@@ -1165,6 +1168,7 @@ function cycle(el) {
   )[0];
   state.layerOrder[next.id] = ++z;
   layout();
+  revealCard(next);
   save();
 }
 function renderTasks() {

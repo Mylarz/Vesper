@@ -31,6 +31,14 @@ The Windows catalog includes 51 widget types. The browser preview includes 47. R
 
 Use Pin app to choose up to 24 local EXE files. Right-click a dock icon for grouped windows. Enable Window previews to use DWM thumbnails. Save and load widget layouts by display in Workspace. Each desktop layer uses one display at a time.
 
+## Motion and shortcuts
+
+Press Ctrl+K in the editor or use Search in the control center. Type part of a name, use the arrow keys to select a result and press Enter. Search covers settings, workspaces, scenes, widgets and visible dock apps. Try “show clock”, “Prism scene” or “Performance”. Escape dismisses the search panel.
+
+Press F6 for a desk clock over the current wallpaper. F6 or Escape returns to the editor. Choose 12-hour time in Workspace. The clock uses the Vesper window and stays out of the clipped desktop overlay.
+
+Performance offers Quick, Balanced and Relaxed transition speeds. Fade between scenes briefly retains a copy of the previous generated frame. Reduce transitions disables the dock lens, card lift, scene fade and other interface motion. Pause wallpaper separately to stop background motion. The island bars indicate playback, not measured audio levels.
+
 ## Atmosphere and frame export
 
 In Scenes, choose Snow, Rain or Fireflies. Adjust density and wind. These effects apply to generated scenes and default to Off. Reduced motion keeps the particles still. Battery saving reduces particle count when eco mode is active.
@@ -68,7 +76,7 @@ rsrc -arch amd64 -ico Vesper.ico -o icon_windows_amd64.syso
 go test ./...
 go vet ./...
 python preview.py
-foreach ($suite in 'smoke','bridge','widgets','dock','visuals','safety','atmosphere') {
+foreach ($suite in 'smoke','bridge','widgets','dock','visuals','safety','atmosphere','motion') {
     node "$suite.cjs"
     if ($LASTEXITCODE) { throw "$suite failed" }
 }

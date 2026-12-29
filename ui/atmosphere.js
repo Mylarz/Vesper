@@ -63,13 +63,16 @@ function installAtmosphere() {
   if (mode !== "editor") return;
   const capture = $("#captureScene"),
     status = $("#captureStatus");
-  function clean(on) {
+  function clean(on,ambient=false) {
     if (on && (transparent || recoverySession)) return;
     if (on) $("dialog").close();
+    $("#ambientClock").hidden=!(on && ambient);
+    tickAmbient();
     document.body.classList.toggle("cleanView", on);
     for (const node of all("header,main,aside,nav,#edge")) node.inert = on;
     if (on) toast("Esc or double-click to return");
   }
+  $("#ambientBtn").onclick=()=>clean(true,true);
   $("#viewScene").onclick = () => clean(true);
   for (const surface of [sky, movie])
     surface.addEventListener("dblclick", () =>
@@ -78,8 +81,9 @@ function installAtmosphere() {
   document.addEventListener(
     "keydown",
     (e) => {
-      if (e.repeat) return;
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
       const active = document.body.classList.contains("cleanView");
+      if(e.key==="F6" && !$("dialog[open]")){e.preventDefault();clean(!active||$("#ambientClock").hidden,true);return}
       if (active && ["Escape", "F2", "F3"].includes(e.key)) clean(false);
       if (
         e.key === "F4" &&

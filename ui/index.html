@@ -40,10 +40,11 @@
 </aside>
 <nav></nav><footer id="edge"></footer>
 <dialog aria-label="Vesper control center">
-<div id="heading"><b>✦ &nbsp; Vesper</b><button data-act="close" title="Close" data-icon="close"></button></div>
+<div id="heading"><b>✦ &nbsp; Vesper</b><button id="findAction" title="Search Vesper">Search &nbsp; Ctrl K</button><button data-act="close" title="Close" data-icon="close"></button></div>
 <div id="pages"></div>
 <article id="workspace">
 <div class="samples"><button data-act="standard">Aurora</button><button data-act="night">Midnight</button></div>
+<div id="ambientTools"><button id="ambientBtn">Desk clock · F6</button><label>12-hour time<input type="checkbox" data-pref="clock12"></label></div>
 <p id="palette">Sky palette</p><div id="walls"></div>
 <div class="windows">
 <p>Desktop layers</p>
@@ -110,6 +111,8 @@
 <label>Rendering width<select data-pref="resolution"><option>960</option><option>1280</option><option>1920</option><option>2560</option></select></label>
 <label class="windows">Pause for fullscreen apps<input type="checkbox" data-pref="game"></label>
 <label class="windows">Reduce motion on battery<input type="checkbox" data-pref="batterySaver"></label>
+<label>Transition speed<select data-pref="tempo"><option>Quick</option><option>Balanced</option><option>Relaxed</option></select></label>
+<label>Fade between scenes<input type="checkbox" data-pref="fadeScenes"></label>
 <label>Reduce transitions<input type="checkbox" data-pref="reduced"></label>
 <div><button data-act="motion"></button><button id="restore" class="windows">Restore backup</button></div>
 <p id="stats"></p>
@@ -127,6 +130,12 @@
 <input type="file" id="picture" accept="image/*" hidden>
 <input id="picker" type="file" accept="audio/*" multiple hidden>
 <audio></audio>
+<div id="ambientClock" hidden><time></time><span></span></div>
+<dialog id="finder" aria-label="Search Vesper">
+<div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg><input type="search" autocomplete="off" placeholder="Find a scene, widget or action" aria-label="Search commands"><button id="cancelFind">Esc</button></div>
+<div id="matches"></div>
+<div class="keys">↑ ↓ &nbsp; Navigate &nbsp; · &nbsp; Enter &nbsp; Select</div>
+</dialog>
 <output hidden></output>
 <script>/*SCRIPT*/</script>
 </body></html>

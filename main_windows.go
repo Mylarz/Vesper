@@ -215,8 +215,8 @@ func main() {
 		}
 		return true
 	})
-	html := strings.Replace(read("index.html"), "/*STYLE*/", bundle("style.css studio.css widgets.css visuals.css dock.css safety.css"), 1)
-	script := fmt.Sprintf("const mode=%q;\n", mode) + bundle("app.js studio.js widgets.js visuals.js dock.js safety.js atmosphere.js") + "\nboot();"
+	html := strings.Replace(read("index.html"), "/*STYLE*/", bundle("style.css studio.css widgets.css visuals.css dock.css safety.css motion.css"), 1)
+	script := fmt.Sprintf("const mode=%q;\n", mode) + bundle("app.js studio.js widgets.js visuals.js dock.js safety.js atmosphere.js motion.js") + "\nboot();"
 	page := strings.Replace(html, "/*SCRIPT*/", script, 1)
 	if mode == "editor" {
 		bind("reloadEditor", func() {

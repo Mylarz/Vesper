@@ -4,6 +4,7 @@ const $ = (s) => document.querySelector(s),
 const native = typeof window.desktopAction === "function";
 const names = ["Borealis", "Afterglow", "Glacier"];
 const state = {
+  tempo:"Balanced", fadeScenes:true, clock12:false,
   atmosphere: "Off",
   density: 48,
   wind: 14,
@@ -340,10 +341,12 @@ function bindWidgetDrag(el) {
     const x = e.clientX / scale - el.offsetLeft,
       y = e.clientY / scale - el.offsetTop;
     el.setPointerCapture(e.pointerId);
+    el.classList.add("held");
     el.style.zIndex = state.layerOrder[el.id] = ++z;
     el.onpointermove = (p) =>
       move(el, snap(p.clientX / scale - x), snap(p.clientY / scale - y));
     el.onlostpointercapture = () => {
+      el.classList.remove("held");
       el.onpointermove = null;
       state.positions[el.id] = [
         el.offsetLeft /
@@ -557,6 +560,7 @@ function disk(c, x, y, r, color) {
   c.fill();
 }
 function clock() {
+  tickAmbient();
   const d = new Date(),
     date = (opts) => d.toLocaleDateString("en-US", opts);
   $("#date").textContent = date({
@@ -693,6 +697,7 @@ const sky = $("#sky"),
 const reflection = document.createElement("canvas");
 let W, H;
 function paint() {
+  sceneTransition();
   W = Math.min(state.resolution, innerWidth);
   H = Math.round((innerHeight * W) / innerWidth);
   for (const el of [sky, base, ridge, reflection]) {
@@ -899,6 +904,7 @@ async function boot() {
   initStudio();
   await setupSafety();
   installAtmosphere();
+  installMotion();
   clock();
   setInterval(clock, 1000);
   refresh();
